@@ -11,7 +11,8 @@ export type SessionFeedbackState = {
 export const REPORT_DEADLINE_MS = 240_000;
 /** How often to re-ask the backend to resume a job that is not actively running. */
 const NUDGE_INTERVAL_MS = 15_000;
-const POLL_INTERVAL_MS = 2_000;
+// Status reads only hit the database (never Gemini); 5s keeps the request log quiet.
+const POLL_INTERVAL_MS = 5_000;
 
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {

@@ -115,7 +115,9 @@ export function endSession(id: string) {
 
   // Preserve Recommended and Custom as their own storage modes; Surprise me is stored as full_mock.
 export async function createModeSession(selection: InterviewLaunch): Promise<InterviewSession> {
-  const body = sessionRequestFor(selection);
+  // Execution and tests are Python-only, so every interview runs in Python; the editor
+  // shows Java and C++ as display-only tabs.
+  const body = sessionRequestFor({ ...selection, language: "python3" });
   return createSession(body.problem_slug, body.mode, body.language);
 }
 

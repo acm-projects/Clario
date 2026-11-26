@@ -27,6 +27,8 @@ def test_completed_run_evidence_is_saved_with_stable_ids():
     assert database.table.return_value.upsert.call_args.args[0][0]['id'] == row['id']
 
 def test_unexecuted_tests_are_not_counted_as_failed(monkeypatch):
+    import repo_demo
+    monkeypatch.setattr(repo_demo, "DEMO_CHALLENGE_ID", "real-executor")  # exercise Piston, not the demo stub
     async def execute(*args, **kwargs):
         return '', '', 124
     monkeypatch.setattr(service, 'execute_files_on_piston', execute)

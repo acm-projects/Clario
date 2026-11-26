@@ -16,6 +16,7 @@ import { ApiError, getProblem, runTests, runCompanyTests, getSession, saveSnapsh
 import { request } from "../../lib/api";
 import type { VoiceControls } from "../../lib/interviewVoice";
 import { useCodeSnapshots } from "../../lib/useCodeSnapshots";
+import { codeActivityUpdate } from "../../lib/codeActivity";
 import { isCompletedSessionError } from "../../lib/snapshotWriter";
 
 function InterviewPage() {
@@ -43,15 +44,19 @@ function InterviewPage() {
   const [openInfo, setOpenInfo] = useState<"topics" | "hint" | null>(null);
   const [language, setLanguage] = useState<"python3" | "java">("python3");
   const [code, setCode] = useState("");
+  // The platform's Python starter (function signature), so Cue never credits it to the candidate.
+  const starterRef = useRef("");
   const [runResult, setRunResult] = useState<TestsResponse | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [executionTab, setExecutionTab] = useState<ExecutionTab>("testcases");
   const [resultsSplitSize, setResultsSplitSize] = useState<number | undefined>(undefined);
   const theme = useSandboxAppearance();
-  // Autosave keeps the interviewer's get_current_code tool current; live code context
-  // reaches the call through the voice panel's snapshot sync.
-  const snapshots = useCodeSnapshots(liveSessionId, code, loadState === "ready" && !ending && !submitted);
+  // Autosave keeps the interviewer's get_current_code tool current, and each saved
+  // version reaches the call as a versioned "Code activity" update that the backend
+  // prompt tells Cue to react to.
+  const snapshots = useCodeSnapshots(liveSessionId, code, loadState === "ready" && !ending && !submitted,
+    (_id, saved, previous) => voiceControls.current?.sendContext(codeActivityUpdate(saved, language, previous, starterRef.current)) ?? false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,9 +87,13 @@ function InterviewPage() {
           setActiveMode(parseInterviewMode(saved.mode) ?? requestedMode);
           if (saved.problem_slug !== problemId) throw new Error("Session problem mismatch.");
           const loaded = saved.problem ?? await getProblem(problemId, controller.signal);
-          setProblem({ ...loaded, starter_code: { python3: loaded.starter_code.python3 ?? "", java: loaded.starter_code.java ?? "", ...(saved.latest_code !== null ? { [saved.language]: saved.latest_code } : {}) } });
-          setLanguage(saved.language);
-          setCode(saved.latest_code ?? loaded.starter_code[saved.language] ?? "");
+          // Interviews always run in Python (Piston and the tests are Python-only);
+          // Java and C++ are display-only tabs in the editor.
+          starterRef.current = loaded.starter_code.python3 ?? "";
+          const python = saved.language === "python3" && saved.latest_code !== null ? saved.latest_code : starterRef.current;
+          setProblem({ ...loaded, starter_code: { python3: python, java: loaded.starter_code.java ?? "" } });
+          setLanguage("python3");
+          setCode(python);
         } else {
           const loaded = await getProblem(problemId, controller.signal);
           if (controller.signal.aborted) return;
@@ -94,13 +103,14 @@ function InterviewPage() {
           if (controller.signal.aborted) return;
           setLiveSessionId(saved.id);
           setProblem(loaded);
-          setCode(loaded.starter_code.python3 ?? "");
+          starterRef.current = loaded.starter_code.python3 ?? "";
+          setCode(starterRef.current);
         }
         try {
           const final = JSON.parse(sessionStorage.getItem("clario:submitted:" + (sessionId ?? createdSession.current)) || "null");
-          if (final && typeof final.code === "string") {
-            setCode(final.code); setLanguage(final.language); submittedRef.current = true; setSubmitted(true);
-            setProblem(previous => previous ? { ...previous, starter_code: { ...previous.starter_code, [final.language]: final.code } } : previous);
+          if (final && typeof final.code === "string" && final.language === "python3") {
+            setCode(final.code); setLanguage("python3"); submittedRef.current = true; setSubmitted(true);
+            setProblem(previous => previous ? { ...previous, starter_code: { ...previous.starter_code, python3: final.code } } : previous);
             setReviewStatus("Final code submitted. Follow-up questions are now in progress.");
           }
         } catch { /* Storage can be unavailable. */ }
@@ -256,7 +266,7 @@ function InterviewPage() {
                 <ResizableSplit direction="horizontal" storageKey="clario-sandbox-problem-width" initialSize={36}
                   label="Resize problem and code editor"
                   first={<ProblemPanel problem={problem} solved={runResult?.status === "Accepted"} />}
-                  second={<CodePanel readOnly={submitted} key={sessionId ?? problem.slug} lockLanguage={Boolean(sessionId ?? createdSession.current)} starterCode={problem.starter_code} theme={theme} initialLanguage={language}
+                  second={<CodePanel readOnly={submitted} key={sessionId ?? problem.slug} starterCode={problem.starter_code} theme={theme}
                     onChange={(nextLanguage, nextCode) => { if (submittedRef.current) return; setLanguage(nextLanguage); setCode(nextCode); }} />}
                 />
               }
@@ -289,7 +299,13 @@ function InterviewPage() {
             </div>}
           </div>
           <VideoCallPanel key={sessionId ?? createdSession.current ?? problem.slug} finalSubmission={submitted ? code : undefined} controlsRef={voiceControls} ensureSession={ensureSession} ending={ending} round={session.round} interviewer={session.interviewer} problemSlug={problem.slug}
-            codeSnapshot={{ language, files: { [language === "java" ? "Solution.java" : "solution.py"]: code } }} onEndInterview={handleEndInterview} />
+            onVoiceStarted={() => {
+              // Give Cue the current code as soon as the call connects, before any new edit.
+              const id = liveSessionId ?? sessionId ?? createdSession.current;
+              const saved = id ? snapshots.latestSaved(id) : null;
+              voiceControls.current?.sendContext(codeActivityUpdate(saved ?? { code, version: null }, language, undefined, starterRef.current));
+            }}
+            onEndInterview={handleEndInterview} />
         </div>
           }
         />

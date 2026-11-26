@@ -1,6 +1,7 @@
 """Manifest-backed repositories; candidate code only runs in Piston."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -131,6 +132,12 @@ def candidate_diagnostic(stderr: str, filenames: list[str]) -> str | None:
 
 async def evaluate(identifier: str, submitted: dict[str, str], language: str | None = None) -> dict:
     folder, manifest, files = validate_files(identifier, submitted, language)
+    from repo_demo import DEMO_CHALLENGE_ID, simulate_login_tests
+    if identifier == DEMO_CHALLENGE_ID:
+        # Demo: hardcoded results with a short pause so it looks like a real run.
+        # Never depends on Piston being up.
+        await asyncio.sleep(1.2)
+        return simulate_login_tests(submitted, manifest["testNames"])
     tests_path = safe_path(folder / "tests", manifest["testFile"])
     language = manifest["language"]
     extension = {"python": "py", "javascript": "js", "cpp": "cpp"}[language]

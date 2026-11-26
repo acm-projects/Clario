@@ -36,9 +36,9 @@ def test_repository_greeting_uses_public_bug_report_not_source_files(signed_sess
     assert session["variables"]["repo_name"] == challenge["title"]
     assert session["variables"]["bug_summary"] == challenge["description"]
     assert "File:" not in session["variables"]["bug_summary"]
-    assert session["variables"]["root_cause"] == repo_challenge_service.interviewer_root_cause("shopping-cart-01")
-    assert session["variables"]["root_cause"] not in session["variables"]["bug_summary"]
-    assert session["variables"]["root_cause"] in session["variables"]["problem_description"]
+    cause = repo_challenge_service.interviewer_root_cause("shopping-cart-01")
+    assert session["variables"]["root_cause"] == cause
+    assert cause not in session["variables"]["bug_summary"]
 
 
 def test_design_greeting_does_not_include_private_criteria(signed_session):
@@ -74,3 +74,15 @@ def test_selected_repository_language_sets_the_agent_root_cause(signed_session):
 
 def test_legacy_javascript_worker_has_its_own_root_cause():
     assert "forEach" in repo_challenge_service.interviewer_root_cause("webhook-worker-01", "javascript")
+
+
+def test_voice_sessions_send_only_variables_never_prompts(signed_session, monkeypatch):
+    """Prompts live in the ElevenLabs dashboard. Removing a variable listed here breaks
+    any agent prompt that uses it, because ElevenLabs rejects calls with missing variables."""
+    monkeypatch.setattr(router, "get_problem", lambda slug: {"slug": slug, "title": "Two Sum", "description_html": "<p>Find two indices.</p>"})
+    coding = router.get_session("two-sum", user={"sub": "owner"})
+    assert {"problem_title", "problem_description", "language", "session_id"} <= set(coding["variables"])
+    repo = router.get_repo_session("login-debug-01", user={"sub": "owner"})
+    assert {"repo_name", "bug_summary", "root_cause"} <= set(repo["variables"])
+    for session in (coding, repo):
+        assert set(session) == {"signed_url", "variables"}

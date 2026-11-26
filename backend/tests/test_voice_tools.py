@@ -97,3 +97,22 @@ class VoiceToolTests(unittest.TestCase):
     def test_invalid_session_id_is_rejected(self):
         self.assertEqual(self.get(sid='not-a-uuid').status_code, 422)
         self.db.table.assert_not_called()
+
+
+def test_app_cues_are_not_counted_as_candidate_speech():
+    from voice.webhooks import final_turns
+    data = {"transcript": [
+        {"role": "agent", "message": "Hi, I'm Cue."},
+        {"role": "user", "message": "[Interview time check] 12 seconds have elapsed."},
+        {"role": "user", "message": "[Run finished] The candidate's test run just finished."},
+        {"role": "user", "message": "I'll use a set."},
+    ]}
+    turns = final_turns("session", data)
+    assert [turn["text"] for turn in turns] == ["Hi, I'm Cue.", "I'll use a set."]
+    assert [turn["sequence_number"] for turn in turns] == [0, 1]
+
+
+def test_final_submission_cue_is_not_candidate_speech():
+    from voice.webhooks import final_turns
+    turns = final_turns("s", {"transcript": [{"role": "user", "message": "[Final submission] The candidate submitted their final code."}, {"role": "user", "message": "Done."}]})
+    assert [turn["text"] for turn in turns] == ["Done."]

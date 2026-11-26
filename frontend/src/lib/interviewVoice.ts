@@ -7,8 +7,12 @@ export type CommunicationCapture = {
 export type InterviewEvidence = { transcript: TranscriptTurn[]; communication: CommunicationCapture | null; duration_seconds?: number; run_events?: RunEvent[] };
 export type RunEvent = { run_id: string; language: string; phase: "running" | "completed" | "unavailable"; result: string };
 export type RunObservation = { run_id: string; language: string; phase: RunEvent["phase"]; files: Record<string, string>; result?: unknown };
-export type VoiceControls = { reviewCode(code: string): Promise<void>; observeRun(run: RunObservation): void; finish(): Promise<InterviewEvidence> };
-export const CODE_REVIEW_CUE = "The candidate has made their final, one-time submission. The coding phase is over. Begin the follow-up questioning now: ask one concise question about their submitted code and observed run results. Wait for their answer before asking another question. Do not give hints, a solution, or scores.";
+export type VoiceControls = {
+  reviewCode(code: string): Promise<void>; observeRun(run: RunObservation): void; finish(): Promise<InterviewEvidence>;
+  /** Sends a contextual update to the live call; false when no call is connected. */
+  sendContext(text: string): boolean;
+};
+export const CODE_REVIEW_CUE = "[Final submission] The candidate submitted their final code. The coding phase is over.";
 
 /** Candidate-channel volume only, excluding interviewer speech and hidden-tab time. */
 export class SilenceTracker {

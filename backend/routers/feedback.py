@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
@@ -13,8 +14,11 @@ from gemini_feedback import generate_feedback
 from feedback_fallback import review_with_fallback
 from communication import summarize_captures, transcript_fillers
 from routers.sessions import get_owned_session
+from repo_demo import DEMO_PROBLEM_SLUG
+from demo_fallbacks import DEMO_FALLBACKS
 
-router = APIRouter(prefix="/api/feedback")
+logger = logging.getLogger(__name__)
+router =APIRouter(prefix="/api/feedback")
 sessions_feedback_router = APIRouter(prefix="/api/sessions")
 # Serialize generation in this process; deterministic report IDs also prevent
 # duplicate saved reports across workers. Existing reports are returned for free.
@@ -47,7 +51,24 @@ async def singleflight(key: str, generate: Callable[[], Awaitable[dict]]) -> dic
                 done.exception()
         task.add_done_callback(finished)
     return await asyncio.shield(task)
-REPORT_COLUMNS = "id, session_id, technical_score, reasoning_score, communication_score, overall_score, strengths, weaknesses, recommendations, report, created_at"
+DEMO_GEMINI_TIMEOUT_SECONDS = 45
+
+
+async def demo_review(evidence: dict, slug: str = DEMO_PROBLEM_SLUG) -> dict:
+    """Demoed problems: Gemini first, then a hardcoded report (demo_fallbacks.py).
+
+    Unlike the generic fallback, the hardcoded report is complete and is saved, so the
+    demo never shows a "pending" review or waits out Gemini's full two-minute budget.
+    """
+    try:
+        return await asyncio.wait_for(generate_feedback(evidence), timeout=DEMO_GEMINI_TIMEOUT_SECONDS)
+    except Exception as error:
+        logger.warning("Gemini unavailable for %s demo report (%s); using hardcoded report",
+                       slug, getattr(error, "detail", None) or type(error).__name__)
+        return DEMO_FALLBACKS[slug](evidence)
+
+
+REPORT_COLUMNS ="id, session_id, technical_score, reasoning_score, communication_score, overall_score, strengths, weaknesses, recommendations, report, created_at"
 
 
 def get_saved_report(session_id: str) -> dict | None:
@@ -240,7 +261,10 @@ async def generate_feedback_for_session(session: dict, *, refresh: bool = False,
         except Exception:
             evidence["executions"] = []
             evidence["execution_evidence_unavailable"] = True
-        report = await review_with_fallback(evidence, generate_feedback)
+        if session.get("problem_slug") in DEMO_FALLBACKS:
+            report = await demo_review(evidence, session["problem_slug"])
+        else:
+            report = await review_with_fallback(evidence, generate_feedback)
         if report.get("is_fallback"):
             # Keep provider outages out of saved grades and allow the next request to retry.
             return {"id": "temporary-fallback", "session_id": session_id,

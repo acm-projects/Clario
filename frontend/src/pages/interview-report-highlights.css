@@ -43,3 +43,23 @@
 @media(max-width:540px){.report-umpire-section{padding:18px}.interview-report #umpire-heading{font-size:20px}}
 
 .interview-report .report-fillers .report-filler-note{font-size:14px;line-height:1.6;color:var(--text-muted,#687087);margin:14px 0 0}
+
+/* Compact UMPIRE row: one glanceable card per step; details live in the dialog. */
+.report-umpire-section .report-section-title{margin-bottom:14px}
+.report-umpire-headline{margin-top:6px;font-size:13px;font-weight:600;color:var(--text-muted,#687087);white-space:pre-wrap}
+.report-umpire-compact{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.report-step{display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px;text-align:left;border:1px solid var(--border,#e4e2db);border-radius:16px;background:var(--surface-raised,#fffdf8);color:var(--text,#182137);cursor:pointer;transition:transform .15s,box-shadow .15s}
+.report-step:hover{transform:translateY(-2px);box-shadow:0 6px 16px #18213714}
+.report-step-head{display:flex;align-items:center;gap:8px}
+.report-step .report-letter{width:28px;height:28px;border-radius:9px;font-size:13px;flex-shrink:0}
+.report-step-name{font-size:13px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.report-step-open{margin-left:auto;color:var(--landing-blue,#3054ed);font-size:14px;opacity:.55;transition:opacity .15s}
+.report-step:hover .report-step-open{opacity:1}
+.report-step-rating{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.report-step-stars{display:flex;gap:1px;color:var(--border,#d5d9e1);font-size:13px}
+.report-step-stars .filled{color:#b28100}
+.report-step-status{border-radius:99px;padding:2px 7px;font-size:10px;font-weight:700}
+.report-step-takeaway{font-size:12px;line-height:1.55;color:var(--text-muted,#687087);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:1100px){.report-umpire-compact{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){.report-umpire-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.report-step,.report-step-open{transition:none}.report-step:hover{transform:none}}

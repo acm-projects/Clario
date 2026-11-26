@@ -34,12 +34,19 @@ def clean_payload(data: dict) -> dict:
     }
 
 
+# The browser sends these as user messages to make the interviewer speak; they are app
+# cues, not candidate speech, and must not count toward the candidate's transcript.
+APP_CUE_PREFIXES = ("[Interview time check]", "[Run finished]", "[Final submission]", "The candidate has made their final, one-time submission")
+
+
 def final_turns(session_id: str, data: dict) -> list[dict]:
     turns = []
     start = (data.get('metadata') or {}).get('start_time_unix_secs')
     for turn in data['transcript']:
         speaker, message = turn.get('role'), turn.get('message')
         if speaker not in ('user', 'agent') or not isinstance(message, str) or not message.strip():
+            continue
+        if speaker == 'user' and message.lstrip().startswith(APP_CUE_PREFIXES):
             continue
         sequence = len(turns)
         offset = turn.get('time_in_call_secs')

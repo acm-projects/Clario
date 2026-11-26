@@ -54,7 +54,7 @@ def test_database_system_design_context_reaches_dedicated_agent(monkeypatch):
     result = voice.get_system_design_session(question["slug"], {"sub": "user"})
     client.conversational_ai.conversations.get_signed_url.assert_called_once_with(agent_id="design-agent")
     assert result["variables"]["strong_signals"] == "idempotency"
-    assert "regional outage" in result["variables"]["problem_description"]
+    assert result["variables"]["curveballs"] == "regional outage"
     assert "idempotency" not in result["variables"]["bug_summary"]
 
 

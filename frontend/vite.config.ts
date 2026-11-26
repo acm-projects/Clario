@@ -13,7 +13,9 @@ export default defineConfig(({ command, mode }) => {
     "",
   );
   const bypass =
-    command === "serve" && frontendEnv.VITE_DEV_BYPASS_AUTH === "true";
+    command === "serve" &&
+    (frontendEnv.VITE_DEV_BYPASS_AUTH === "true" ||
+      env.DEV_BYPASS_AUTH === "true");
   const supabaseUrl =
     frontendEnv.VITE_SUPABASE_URL || env.VITE_SUPABASE_URL || env.SUPABASE_URL;
   const supabasePublishableKey =

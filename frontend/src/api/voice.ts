@@ -1,9 +1,8 @@
 import { ApiError, request } from "../lib/api";
 
-/** Session-linked live interview: ownership-checked, with the interviewer prompt override. */
+/** Session-linked live interview: ownership-checked. */
 export interface LiveVoiceSession {
   signed_url: string;
-  instructions: string;
   variables: Record<string, string>;
 }
 

@@ -14,7 +14,7 @@ test('connection starts with the latest snapshot including edits made while offl
   sync.connect(context => sent.push(context));
   assert.equal(sent.length, 1);
   assert.equal(payload(sent[0]).files['main.py'], 'latest');
-  assert.match(sent[0], /do not interrupt/);
+  assert.match(sent[0], /^Editor update/);
   sync.disconnect();
 });
 

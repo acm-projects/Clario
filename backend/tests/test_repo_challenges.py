@@ -132,6 +132,8 @@ def test_readonly_starters_preserved():
 
 
 def test_payload_uses_shared_executor_and_limits(monkeypatch):
+    import repo_demo
+    monkeypatch.setattr(repo_demo, "DEMO_CHALLENGE_ID", "real-executor")  # exercise Piston, not the demo stub
     async def execute(language, files, **kwargs):
         assert language == "python" and kwargs["bounded"] is True
         assert files[0]["name"] == service.RUNNER_NAME
@@ -210,24 +212,24 @@ def test_execution_requires_authentication_outside_local_bypass(monkeypatch):
             assert client.post(f"/api/repo-challenges/{CART}/{action}", json={"files": starter(CART)}).status_code == 401
 
 
-def test_repository_voice_context_uses_existing_agent_without_private_tests(client, monkeypatch):
+def test_repository_voice_session_uses_repo_agent_with_dashboard_variables(client, monkeypatch):
     from voice import router as voice
     elevenlabs = Mock()
     elevenlabs.conversational_ai.conversations.get_signed_url.return_value = SimpleNamespace(signed_url="https://example.test/signed")
     monkeypatch.setattr(voice, "get_elevenlabs", lambda: elevenlabs)
-    monkeypatch.setattr(voice, "settings", SimpleNamespace(elevenlabs_agent_id="test-agent", elevenlabs_voice_id="test-voice"))
+    monkeypatch.setattr(voice, "settings", SimpleNamespace(elevenlabs_agent_id="test-agent", elevenlabs_repo_agent_id="repo-agent"))
     monkeypatch.setattr(voice, "get_problem", Mock(side_effect=AssertionError("Repo voice must not call LeetCode")))
     response = client.get(f"/voice/repo-session?challenge_id={CART}")
     assert response.status_code == 200
     data = response.json()
-    assert data["signed_url"] == "https://example.test/signed"
-    assert data["voice_id"] == "test-voice"
-    context = data["variables"]["problem_description"]
-    assert "repository debugging interview" in context and "cart.py" in context
-    assert "test_cart.py" in context
-    for bug in service.load(CART)[1]["bugs"]:
-        assert bug["description"] not in response.text and bug["hint"] not in response.text
-    elevenlabs.conversational_ai.conversations.get_signed_url.assert_called_once_with(agent_id="test-agent")
+    assert data["signed_url"] == "https://example.test/signed" and "instructions" not in data
+    # The repo agent's prompt is hardcoded in ElevenLabs and reads exactly these variables.
+    variables = data["variables"]
+    assert {"repo_name", "bug_summary", "root_cause"} <= set(variables)
+    assert variables["root_cause"] == service.interviewer_root_cause(CART)
+    hidden_tests = (service.load(CART)[0] / "tests" / service.load(CART)[1]["testFile"]).read_text()
+    assert hidden_tests not in response.text
+    elevenlabs.conversational_ai.conversations.get_signed_url.assert_called_once_with(agent_id="repo-agent")
     assert client.get("/voice/repo-session?challenge_id=missing").status_code == 404
 
 

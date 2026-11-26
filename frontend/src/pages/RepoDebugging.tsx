@@ -130,13 +130,32 @@ function RepoWorkspace({ id, userId, attemptId, language, onLanguageChange }: { 
     busyRef.current = true; setBusy(submit ? "submit" : "run"); setExecutionError(null); if (!submit) setResult(null); setResultsOpen(true);
     const snapshot = source;
     const files = Object.fromEntries(challenge.files.filter(file => !file.readOnly).map(file => [file.path, contents[file.path]]));
+    let openReport = false;
     try {
       if (submit) {
-        if (!voiceControls.current) throw new Error("The interview call is not ready yet.");
-        await voiceControls.current.reviewCode(Object.entries(files).map(([path, content]) => `File: ${path}\n${content}`).join("\n\n"));
+        // 1. Test the final files so Cue and the report both see real results. A down
+        //    executor never blocks submitting.
+        const run_id = crypto.randomUUID();
+        voiceControls.current?.observeRun({ run_id, language, phase: "running", files });
+        try {
+          const response = await runRepoChallenge(id, files, language);
+          const evaluation = { ...response, starter_unchanged: challenge.files.filter(file => !file.readOnly).every(file => files[file.path] === file.content) };
+          setResult(evaluation); setEvaluatedSource(snapshot);
+          voiceControls.current?.observeRun({ run_id, language, phase: "completed", files, result: evaluation });
+        } catch (error) {
+          voiceControls.current?.observeRun({ run_id, language, phase: "unavailable", files, result: { error: error instanceof Error ? error.message : "Execution unavailable" } });
+        }
+        // 2. Lock the submission.
         submittedRef.current = true; setSubmitted(true);
         try { sessionStorage.setItem(draftKey + ":submitted", JSON.stringify(files)); } catch { /* Keep the active session locked. */ }
-        setReviewStatus("Final code submitted. Follow-up questions are now in progress.");
+        // 3. Hand it to Cue for follow-up questions, or go straight to the report when no call is active.
+        try {
+          if (!voiceControls.current) throw new Error("No interviewer");
+          await voiceControls.current.reviewCode(Object.entries(files).map(([path, content]) => `File: ${path}\n${content}`).join("\n\n"));
+          setReviewStatus("Submitted. Cue will ask a few follow-up questions, then get your feedback report.");
+        } catch {
+          openReport = true;
+        }
       } else {
         const run_id = crypto.randomUUID();
         voiceControls.current?.observeRun({ run_id, language, phase: "running", files });
@@ -153,6 +172,7 @@ function RepoWorkspace({ id, userId, attemptId, language, onLanguageChange }: { 
     }
     catch (error) { setExecutionError(error instanceof Error ? error.message : "Execution failed. Please try again."); }
     finally { busyRef.current = false; setBusy(null); }
+    if (openReport) await finishInterview();
   }
   async function finishInterview() {
     if (!challenge || busyRef.current) return;
@@ -191,7 +211,7 @@ function RepoWorkspace({ id, userId, attemptId, language, onLanguageChange }: { 
 
   return <div data-theme={theme} className="repo-sandbox flex min-h-svh flex-col gap-3 p-3 lg:h-svh lg:overflow-hidden lg:p-4">
       <TopBar timer={`${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`} modeLabel="Repo Debugging" onRun={() => void execute(false)} onSubmit={() => void execute(true)} running={Boolean(busy)} submitted={submitted} listLabel="" listPath="/repo-debugging" runLabel="Run Tests" />
-      {reviewStatus && <p role="status" className="border-b border-[var(--repo-line)] px-5 py-2 text-xs text-[var(--repo-muted)]">{reviewStatus}</p>}
+      {reviewStatus && <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--repo-line)] px-5 py-2"><p role="status" className="text-xs text-[var(--repo-muted)]">{reviewStatus}</p>{submitted && <button type="button" disabled={Boolean(busy)} onClick={() => void finishInterview()} className="min-h-9 rounded-full bg-[#3054ed] px-4 text-xs font-semibold text-white hover:bg-[#2543ca]">{busy === "end" ? "Preparing report..." : "End & get feedback report"}</button>}</div>}
     <div className="repo-challenge-toolbar flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--repo-line)] px-4 py-2 text-xs"><button type="button" aria-expanded={explorerOpen} aria-controls="repo-file-explorer" onClick={() => setExplorerOpen(value => !value)} className="flex min-h-9 items-center gap-2 rounded-lg border border-[var(--repo-line)] bg-[var(--repo-panel)] px-3 text-[var(--repo-muted)]"><span aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg></span>{explorerOpen ? "Hide files" : "Show files"}</button><h1 className="min-w-0 flex-1 truncate font-semibold">{challenge.title}</h1><div className="repo-language-picker flex items-center gap-2 rounded-full border border-[var(--repo-line)] px-3 py-1 text-xs text-[var(--repo-muted)]"><span>{challenge.difficulty} &middot;</span><label className="sr-only" htmlFor="repo-language">Repository language</label><select id="repo-language" value={language} disabled={Boolean(busy) || submitted} onChange={event => onLanguageChange(event.target.value as RepoLanguage)} className="min-h-8 rounded-full bg-transparent px-2 text-[var(--text-main)]"><option value="python">Python</option><option value="cpp">C++</option></select></div></div>
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(290px,24%)]">
     <div className={`repo-editor-shell grid min-h-0 min-w-0 overflow-hidden rounded-[26px] border border-[var(--repo-line)] ${explorerOpen ? "lg:grid-cols-[210px_minmax(0,1fr)]" : "grid-cols-1"}`}>

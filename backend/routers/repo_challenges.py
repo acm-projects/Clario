@@ -1,3 +1,6 @@
+import asyncio
+import json
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
@@ -69,7 +72,17 @@ async def finish_challenge(challenge_id: str, body: RepositoryInput, user: dict 
         raise HTTPException(404, "Repository challenge not found")
     except service.InvalidRepository as error:
         raise HTTPException(422, str(error))
-    evidence = {"transcript": [turn.model_dump(mode="json", exclude_none=True) for turn in body.transcript], "communication": body.communication.model_dump(mode="json") if body.communication else None, "duration_seconds": body.duration_seconds, "run_events": [event.model_dump() for event in body.run_events]}
+    # Run the unit tests on the exact submitted files so the report has a verified result
+    # for the final code. A down executor never blocks saving the interview.
+    try:
+        final = await asyncio.wait_for(service.evaluate(challenge_id, body.files, body.language), timeout=25)
+        final_event = {"run_id": "final-submission", "language": body.language or "python", "phase": "completed",
+                       "result": json.dumps({**final, "source": "server_final_submission"})[:20000]}
+    except Exception:
+        final_event = {"run_id": "final-submission", "language": body.language or "python", "phase": "unavailable",
+                       "result": json.dumps({"error": "Final submission could not be executed."})}
+    run_events = [event.model_dump() for event in body.run_events if event.run_id != "final-submission"][-39:] + [final_event]
+    evidence = {"transcript": [turn.model_dump(mode="json", exclude_none=True) for turn in body.transcript], "communication": body.communication.model_dump(mode="json") if body.communication else None, "duration_seconds": body.duration_seconds, "run_events": run_events}
     submission = await run_in_threadpool(service.save_submission, user["sub"], challenge_id, body.files, evidence, body.language)
     if not submission["saved"]:
         raise HTTPException(503, submission["message"])
