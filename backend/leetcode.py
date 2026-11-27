@@ -1,15 +1,35 @@
 from __future__ import annotations
 
 import logging
+from time import monotonic
+from response_cache import cache_for
 
 import httpx
 
 from config import settings
+from problem_fallbacks import bundled_problem
 
 logger = logging.getLogger(__name__)
 
 BASE_URL = settings.leetcode_api_url
-TIMEOUT = 5.0  # seconds, so a slow API can't hang our server
+TIMEOUT = 2.5  # seconds, so a slow API can't hang our server
+
+_live_retry_at = 0.0
+
+
+def _live_get(path, **kwargs):
+    global _live_retry_at
+    if monotonic() < _live_retry_at:
+        raise httpx.HTTPError("Problem API cooling down; using saved questions")
+    try:
+        response = httpx.get(f"{BASE_URL}/{path}", timeout=TIMEOUT, **kwargs)
+        response.raise_for_status()
+        return response
+    except httpx.HTTPError:
+        # A rate-limited or unavailable provider should not delay every page.
+        _live_retry_at = monotonic() + 60
+        raise
+
 
 KEEP_LANGS = {"python3", "java"}
 
@@ -75,7 +95,7 @@ def fetch_live_problem_list(difficulty: str | None = None, topic: str | None = N
     if topic:
         params["tags"] = topic.lower()
 
-    response = httpx.get(f"{BASE_URL}/problems", params=params, timeout=TIMEOUT)
+    response = _live_get("problems", params=params)
     response.raise_for_status()
     data = response.json()
 
@@ -106,7 +126,7 @@ def fetch_live_problem_list(difficulty: str | None = None, topic: str | None = N
 
 
 def fetch_live_problem(slug: str) -> dict | None:
-    response = httpx.get(f"{BASE_URL}/select", params={"titleSlug": slug}, timeout=TIMEOUT)
+    response = _live_get("select", params={"titleSlug": slug})
     response.raise_for_status()
     item = response.json()
 
@@ -147,6 +167,19 @@ def _norm(text) -> str:
 def _sort_key(row: dict) -> int:
     lid = str(row.get("leetcode_id") or "")
     return int(lid) if lid.isdigit() else 10**9
+
+
+def _merge_saved(live: list[dict], saved: list[dict]) -> list[dict]:
+    """Live rows plus saved rows not already present, ordered by problem number."""
+    seen = {row["slug"] for row in live}
+    merged = live + [row for row in saved if row["slug"] not in seen]
+
+    def number(row):
+        try:
+            return (0, int(row.get("leetcode_id") or ""))
+        except ValueError:
+            return (1, 0)  # unnumbered rows keep their relative order at the end
+    return sorted(merged, key=number)
 
 
 def _db_problem_list(difficulty, topic, search):
@@ -244,11 +277,15 @@ def _save_problem(problem: dict) -> bool:
         return False
 
 
+@cache_for(60)
 def get_problem_list(difficulty=None, topic=None, search=None) -> list[dict]:
     try:
         result = fetch_live_problem_list(difficulty, topic, search)
         logger.info("problem list served from live API")
-        return result
+        # The live API only returns its first batch by problem number, so saved library
+        # problems past it (e.g. #217 Contains Duplicate) would never appear or be
+        # searchable. Always merge in our saved problems that match the same filters.
+        return _merge_saved(result, _db_problem_list(difficulty, topic, search) or [])
     except (httpx.HTTPError, ValueError) as e:
         logger.warning("Live problem list failed (%s); trying Supabase fallback", e)
         rows = _db_problem_list(difficulty, topic, search)
@@ -258,16 +295,19 @@ def get_problem_list(difficulty=None, topic=None, search=None) -> list[dict]:
         return rows
 
 
+@cache_for(300)
 def get_problem(slug: str) -> dict | None:
     try:
         problem = fetch_live_problem(slug)
+        if problem is None and slug == "two-sum":
+            return bundled_problem(slug)
         if problem is not None:
             _save_problem(problem)
         logger.info("problem %s served from live API", slug)
         return problem
     except (httpx.HTTPError, ValueError) as e:
         logger.warning("Live problem %s failed (%s); trying Supabase fallback", slug, e)
-        row = _db_problem(slug)
+        row = _db_problem(slug) or bundled_problem(slug)
         if row is None:
             raise httpx.HTTPError("Live API failed and no Supabase fallback is available") from e
         logger.info("problem %s served from Supabase fallback", slug)

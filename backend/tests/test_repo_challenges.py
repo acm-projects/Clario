@@ -81,7 +81,10 @@ def client():
 def test_catalog_and_private_files(client):
     response = client.get("/api/repo-challenges")
     assert response.status_code == 200
-    assert {row["id"] for row in response.json()} == {CART, LOGIN, "transaction-pagination-01", "seat-reservations-01", "ttl-lru-cache-01", "webhook-worker-01", "daily-revenue-01"}
+    from pathlib import Path
+    additional = json.loads((Path(__file__).parent / "fixtures/repo_additional_solutions.json").read_text())
+    assert len(response.json()) == 20
+    assert {row["id"] for row in response.json()} == {CART, LOGIN, "transaction-pagination-01", "seat-reservations-01", "ttl-lru-cache-01", "webhook-worker-01", "daily-revenue-01"} | set(additional)
     for identifier in {row["id"] for row in response.json()}:
         response = client.get(f"/api/repo-challenges/{identifier}")
         assert response.status_code == 200
@@ -129,6 +132,8 @@ def test_readonly_starters_preserved():
 
 
 def test_payload_uses_shared_executor_and_limits(monkeypatch):
+    import repo_demo
+    monkeypatch.setattr(repo_demo, "DEMO_CHALLENGE_ID", "real-executor")  # exercise Piston, not the demo stub
     async def execute(language, files, **kwargs):
         assert language == "python" and kwargs["bounded"] is True
         assert files[0]["name"] == service.RUNNER_NAME
@@ -149,16 +154,15 @@ def test_execution_failures_do_not_leak_private_output(monkeypatch, stdout, code
     assert "private test" not in json.dumps(result)
 
 
-def test_submission_evaluates_then_reports_real_persistence_status(client, monkeypatch):
+def test_submit_neither_executes_tests_nor_ends_the_interview(client, monkeypatch):
     async def evaluate(identifier, files):
-        assert identifier == CART and files == starter(CART)
-        return {"success": False, "passed": 2, "failed": 5, "total": 7, "tests": [], "error": None}
+        raise AssertionError("Submit must not execute code")
     saved = Mock(return_value={"saved": False, "submission_id": None, "message": "Storage unavailable"})
     monkeypatch.setattr(service, "evaluate", evaluate)
     monkeypatch.setattr(service, "save_submission", saved)
     response = client.post(f"/api/repo-challenges/{CART}/submit", json={"files": starter(CART)})
-    assert response.status_code == 200 and response.json()["submission"]["saved"] is False
-    assert saved.call_args.args[0] == "test-owner"
+    assert response.status_code == 200 and response.json()["review_requested"] is True
+    saved.assert_not_called()
 
 
 def test_routes_reject_bad_input_and_missing_challenge(client):
@@ -186,13 +190,17 @@ def test_persistence_failure_is_explicit(monkeypatch):
 def test_persistence_success_requires_returned_row(monkeypatch):
     import db
     database = Mock()
-    database.table.return_value.insert.return_value.execute.return_value.data = [{"id": "saved-row"}]
+    query = database.table.return_value
+    query.update.return_value = query
+    query.eq.return_value = query
+    query.execute.return_value.data = [{"id": "saved-row"}]
     monkeypatch.setattr(db, "supabase", database)
     result = service.save_submission("owner", CART, starter(CART), {"passed": 2})
-    assert result["saved"] is True and result["submission_id"] == "saved-row"
-    row = database.table.return_value.insert.call_args.args[0]
-    assert row["user_id"] == "owner" and row["files"] == starter(CART)
-    database.table.return_value.insert.return_value.execute.return_value.data = []
+    assert result["saved"] is True and result["submission_id"]
+    row = query.insert.call_args_list[0].args[0]
+    assert row["user_id"] == "owner" and row["problem_slug"] == "repo-debugging:" + CART
+    assert "repo_debug_submissions" not in [call.args[0] for call in database.table.call_args_list]
+    query.execute.return_value.data = []
     assert service.save_submission("owner", CART, starter(CART), {})["saved"] is False
 
 
@@ -204,23 +212,24 @@ def test_execution_requires_authentication_outside_local_bypass(monkeypatch):
             assert client.post(f"/api/repo-challenges/{CART}/{action}", json={"files": starter(CART)}).status_code == 401
 
 
-def test_repository_voice_context_uses_existing_agent_without_private_tests(client, monkeypatch):
+def test_repository_voice_session_uses_repo_agent_with_dashboard_variables(client, monkeypatch):
     from voice import router as voice
     elevenlabs = Mock()
     elevenlabs.conversational_ai.conversations.get_signed_url.return_value = SimpleNamespace(signed_url="https://example.test/signed")
     monkeypatch.setattr(voice, "get_elevenlabs", lambda: elevenlabs)
-    monkeypatch.setattr(voice, "settings", SimpleNamespace(elevenlabs_agent_id="test-agent"))
+    monkeypatch.setattr(voice, "settings", SimpleNamespace(elevenlabs_agent_id="test-agent", elevenlabs_repo_agent_id="repo-agent"))
     monkeypatch.setattr(voice, "get_problem", Mock(side_effect=AssertionError("Repo voice must not call LeetCode")))
     response = client.get(f"/voice/repo-session?challenge_id={CART}")
     assert response.status_code == 200
     data = response.json()
-    assert data["signed_url"] == "https://example.test/signed"
-    context = data["variables"]["problem_description"]
-    assert "repository debugging interview" in context and "cart.py" in context
-    assert "test_cart.py" in context
-    for bug in service.load(CART)[1]["bugs"]:
-        assert bug["description"] not in response.text and bug["hint"] not in response.text
-    elevenlabs.conversational_ai.conversations.get_signed_url.assert_called_once_with(agent_id="test-agent")
+    assert data["signed_url"] == "https://example.test/signed" and "instructions" not in data
+    # The repo agent's prompt is hardcoded in ElevenLabs and reads exactly these variables.
+    variables = data["variables"]
+    assert {"repo_name", "bug_summary", "root_cause"} <= set(variables)
+    assert variables["root_cause"] == service.interviewer_root_cause(CART)
+    hidden_tests = (service.load(CART)[0] / "tests" / service.load(CART)[1]["testFile"]).read_text()
+    assert hidden_tests not in response.text
+    elevenlabs.conversational_ai.conversations.get_signed_url.assert_called_once_with(agent_id="repo-agent")
     assert client.get("/voice/repo-session?challenge_id=missing").status_code == 404
 
 
@@ -245,10 +254,10 @@ def test_real_piston_timeout_and_syntax_error():
 
 
 @pytest.mark.skipif(os.getenv("PISTON_REPO_TESTS") != "1", reason="Requires local Piston")
-def test_real_submission_endpoint_evaluates_fixed_files(client, monkeypatch):
+def test_real_run_endpoint_evaluates_fixed_files(client, monkeypatch):
     monkeypatch.setattr(service, "save_submission", lambda *args: {"saved": False, "submission_id": None, "message": "Test intentionally disables database writes"})
-    response = client.post(f"/api/repo-challenges/{CART}/submit", json={"files": fixed(CART)})
+    response = client.post(f"/api/repo-challenges/{CART}/run", json={"files": fixed(CART)})
     assert response.status_code == 200
     result = response.json()
     assert result["success"] and result["passed"] == result["total"] == len(service.load(CART)[1]["testNames"])
-    assert result["submission"]["saved"] is False
+    assert "submission" not in result

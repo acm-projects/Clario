@@ -9,8 +9,16 @@ from routers import sessions
 @pytest.fixture
 def isolated_sessions(monkeypatch):
     rows=[]
+    class Problems:
+        # create_session links the problem row; mode persistence is what is under test.
+        def select(self,*_): return self
+        def eq(self,*_): return self
+        def limit(self,*_): return self
+        def execute(self): return SimpleNamespace(data=[{"id":"problem-1"}])
     class Database:
         def table(self,name):
+            if name=="problems":
+                return Problems()
             assert name=="interview_sessions"
             return self
         def insert(self,body):
@@ -34,7 +42,8 @@ def test_session_modes_persist_exactly_without_changing_slug_or_language(isolate
     response=client.post("/api/sessions",json={"problem_slug":"two-sum","mode":mode,"language":"java"})
     assert response.status_code==200
     assert response.json()["mode"]==mode
-    assert rows==[{"id":"isolated-session","user_id":"isolated-audit-user","problem_slug":"two-sum","mode":mode,"language":"java","status":"in_progress"}]
+    expected={"id":"isolated-session","user_id":"isolated-audit-user","problem_slug":"two-sum","mode":mode,"language":"java","status":"in_progress"}
+    assert len(rows)==1 and {key: rows[0][key] for key in expected}==expected
 
 
 @pytest.mark.parametrize("body",[

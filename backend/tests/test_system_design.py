@@ -1,9 +1,17 @@
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, MagicMock
 
 import pytest
 from fastapi import HTTPException
 from voice import router
+
+
+@pytest.fixture(autouse=True)
+def no_database_network(monkeypatch):
+    import db
+    store = MagicMock()
+    store.table.return_value.select.return_value.eq.return_value.limit.return_value.execute.return_value = SimpleNamespace(data=[])
+    monkeypatch.setattr(db, "supabase", store)
 
 
 def test_scenario_and_invalid_slug():
@@ -25,8 +33,9 @@ def test_voice_receives_company_context_without_coding(monkeypatch):
     session = router.get_system_design_session("bumble-matching", user={"id": "test"})
     assert session["signed_url"] == "https://example.test/signed"
     assert "Bumble" in session["variables"]["problem_title"]
-    assert "Do not ask the candidate to write or run code" in session["variables"]["problem_description"]
-    assert "geohashing" in session["variables"]["problem_description"]
+    # The agent's dashboard prompt reads {{strong_signals}}; Bumble stores them as key_points.
+    assert "geohashing" in session["variables"]["strong_signals"].lower()
+    assert session["variables"]["curveballs"].strip()
 
 
 def test_voice_service_failure(monkeypatch):

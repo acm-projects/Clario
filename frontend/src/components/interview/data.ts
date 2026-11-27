@@ -43,8 +43,7 @@ export const problem: Problem = {
 
 // Session state, not part of the Problem type.
 export const session = {
-  timer: "24:17",
   round: "Technical round",
-  interviewer: "Clario",
+  interviewer: "Cue",
   solved: true,
 };

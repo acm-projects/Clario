@@ -1,0 +1,24 @@
+{
+  "type": "webhook",
+  "name": "get_current_code",
+  "description": "Returns the candidate's latest saved code with a version number. Code updates already include the code, so call this only when you have no code yet, an update says the code was truncated, or the candidate mentions a change you haven't seen. Only the highest version number is current. If available is false, ask the candidate to explain; do not invent code.",
+  "response_timeout_secs": 10,
+  "api_schema": {
+    "url": "https://YOUR-PUBLIC-HOST/api/voice-tools/sessions/{session_id}/code",
+    "method": "GET",
+    "path_params_schema": {
+      "session_id": {
+        "type": "string",
+        "dynamic_variable": "session_id"
+      }
+    },
+    "request_headers": {
+      "X-ElevenLabs-Tool-Secret": {
+        "secret_id": "YOUR-ELEVENLABS-SECRET-ID"
+      },
+      "X-Conversation-Id": {
+        "variable_name": "system__conversation_id"
+      }
+    }
+  }
+}

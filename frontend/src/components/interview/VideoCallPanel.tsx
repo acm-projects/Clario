@@ -1,19 +1,30 @@
 import DuckHead from "../layout/DuckHead";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { Conversation } from "@elevenlabs/client";
-import { getVoiceSession } from "../../api/voice";
+import { amplifyInterviewer } from "../../lib/interviewerAudio";
+import { getLiveVoiceSession, getVoiceSession, linkConversation, saveTranscript } from "../../api/voice";
 import { Panel, Pill } from "./Panel";
+import { CODE_REVIEW_CUE, type TranscriptTurn, type VoiceControls, type RunEvent } from "../../lib/interviewVoice";
+import { InterviewNudges, interviewNudge, NUDGE_PREFIX, NUDGE_INTERVAL_SECONDS, RUN_CUE_PREFIX, runFinishedCue, canNudge } from "../../lib/interviewNudges";
+import { LiveCodeSnapshots, type EditorSnapshot } from "../../lib/liveCodeSnapshots";
 
 interface VideoCallPanelProps {
   round: string;
   interviewer: string;
   problemSlug: string;
+  /** Coding interviews: returns the saved session so the call is linked to it (transcripts, post-call webhook). */
+  ensureSession?: () => Promise<string>;
   repoChallengeId?: string;
+  repoLanguage?: string;
+  codeSnapshot?: EditorSnapshot;
   systemDesignSlug?: string;
+  finalSubmission?: string;
   onVoiceStarted?: () => void;
   onTranscript?: (source: string, message: string) => void;
   speaking?: boolean;
   onEndInterview: () => void;
+  controlsRef?: Ref<VoiceControls>;
+  ending?: boolean;
 }
 
 const SignalBars = () => (
@@ -53,6 +64,9 @@ const HangUp = () => (<svg {...icon}><path d="M3 14c5-4 13-4 18 0l-2 3-3-1.5V13c
 type VoiceStatus = "idle" | "starting" | "active" | "error";
 
 function voiceStartupError(error: unknown): string {
+  if (error instanceof Error && /quota_exceeded|out of credits/i.test(error.message)) {
+    return "Voice interviews are unavailable because the configured ElevenLabs workspace has run out of credits. The app owner needs to check that workspace's usage and billing, add credits or upgrade, or wait for its quota to reset before trying again.";
+  }
   if (error instanceof DOMException && error.name === "NotAllowedError") {
     return "Microphone access was blocked. Allow microphone access for this site in your browser settings, then try again.";
   }
@@ -65,7 +79,7 @@ function voiceStartupError(error: unknown): string {
   return error instanceof Error ? error.message : "Could not start the interview.";
 }
 
-export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeId, systemDesignSlug, onVoiceStarted, onTranscript, speaking = true, onEndInterview }: VideoCallPanelProps) {
+export function VideoCallPanel({ round, interviewer, problemSlug, ensureSession, repoChallengeId, repoLanguage, codeSnapshot, systemDesignSlug, finalSubmission, onVoiceStarted, onTranscript, speaking = true, onEndInterview, controlsRef, ending = false }: VideoCallPanelProps) {
   const [cameraStatus, setCameraStatus] = useState<"loading" | "on" | "off" | "blocked">("loading");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(speaking);
@@ -75,12 +89,54 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRequestRef = useRef(0);
   const conversationRef = useRef<Awaited<ReturnType<typeof Conversation.startSession>> | null>(null);
+  const releaseAudioBoost = useRef<(() => void) | null>(null);
+  const turns = useRef<TranscriptTurn[]>([]);
+  const duckSpeaking = useRef(false);
+  const startPending = useRef(false);
+  const callOrigin = useRef<number | null>(null);
+  const connectionPromise = useRef<Promise<void> | null>(null);
+  const automaticStarted = useRef(false);
+  const alive = useRef(true);
+  const connectionGeneration = useRef(0);
+  const finished = useRef(false);
+  const [roomOrigin] = useState(() => performance.now());
+  const roomDuration = useRef<number | null>(null);
+  const recoveryAttempts = useRef(0);
+  const [muted, setMuted] = useState(false);
+  const runEvents = useRef<RunEvent[]>([]);
+  const runContexts = useRef<string[]>([]);
+  const pendingRunCue = useRef<string | null>(null);
+  const finalSubmitted = useRef(finalSubmission !== undefined);
+  const submittedCode = useRef<string | null>(finalSubmission ?? null);
+  const connectedOnce = useRef(false);
+  const lastAgentTurn = useRef(0);
+  // System design candidates need longer thinking time than coding candidates.
+  const nudgeInterval = systemDesignSlug ? 30 : NUDGE_INTERVAL_SECONDS;
+  const nudges = useRef(new InterviewNudges(nudgeInterval));
+  const callbacks = useRef({ onVoiceStarted, onTranscript });
+  const ensureSessionRef = useRef(ensureSession);
+  useEffect(() => { ensureSessionRef.current = ensureSession; }, [ensureSession]);
+  // Turns already persisted by the session-linked live transcript; never resent as evidence.
+  const liveSavedTurns = useRef(0);
+  const transcriptQueue = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => { callbacks.current = { onVoiceStarted, onTranscript }; }, [onVoiceStarted, onTranscript]);
+  const [codeSync] = useState(() => new LiveCodeSnapshots());
+
+  useEffect(() => {
+    if (!finished.current) codeSync.update(codeSnapshot);
+  }, [codeSnapshot, codeSync]);
 
   const startInterview = useCallback(async () => {
-    if (voiceStatus === "starting" || voiceStatus === "active") return;
+    if (finished.current || startPending.current || conversationRef.current) return;
+    startPending.current = true;
+    const generation = ++connectionGeneration.current;
+    const resuming = connectedOnce.current;
+    let startupFailure: string | null = null;
 
     setVoiceStatus("starting");
     setVoiceError(null);
+    releaseAudioBoost.current?.();
+    releaseAudioBoost.current = null;
     try {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
         throw new Error("Microphone access requires a secure browser context. Open the app at localhost or HTTPS.");
@@ -88,38 +144,204 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
 
       const microphonePermission = await navigator.mediaDevices.getUserMedia({ audio: true });
       microphonePermission.getTracks().forEach((track) => track.stop());
+      if (!alive.current || generation !== connectionGeneration.current) return;
 
-      const session = await getVoiceSession(problemSlug, repoChallengeId, systemDesignSlug);
-      conversationRef.current = await Conversation.startSession({
+      // A session's conversation can be linked only once; a resumed call stays unlinked
+      // and its turns are sent with the final evidence instead.
+      const liveSessionId = ensureSessionRef.current && !resuming ? await ensureSessionRef.current() : null;
+      const live = liveSessionId ? await getLiveVoiceSession(liveSessionId) : null;
+      const session = live ?? await getVoiceSession(problemSlug, repoChallengeId, systemDesignSlug, repoLanguage);
+      if (!alive.current || generation !== connectionGeneration.current) return;
+      let markLinked: (success: boolean) => void = () => {};
+      const linked = new Promise<boolean>((resolve) => { markLinked = resolve; });
+      let sequence = 0;
+      callOrigin.current ??= performance.now();
+      const existingAudio = new Set(document.querySelectorAll("audio"));
+      const conversation = await Conversation.startSession({
         signedUrl: session.signed_url,
         dynamicVariables: session.variables,
-        onMessage: ({ source, message }) => onTranscript?.(source, message),
-        onModeChange: ({ mode }) => setIsSpeaking(mode === "speaking"),
-        onDisconnect: () => {
+        // Prompts, voices and first messages are configured per agent in the ElevenLabs
+        // dashboard; the app only sends dynamic variables and never overrides them.
+        onMessage: ({ source, message }) => {
+          if (!alive.current || generation !== connectionGeneration.current) return;
+          if (message === CODE_REVIEW_CUE || message.startsWith(NUDGE_PREFIX) || message.startsWith(RUN_CUE_PREFIX)) return;
+          turns.current = [...turns.current.slice(-399), { source, message: message.slice(0, 4000), received_at: new Date().toISOString(), elapsed_seconds: Math.max(0, (performance.now() - callOrigin.current!) / 1000) }];
+          if (source === "ai") lastAgentTurn.current = performance.now();
+          if (liveSessionId && message.trim()) {
+            const turn = { speaker: source === "ai" ? "agent" as const : "user" as const, text: message, received_at: new Date().toISOString(), sequence_number: sequence++ };
+            liveSavedTurns.current = turns.current.length;
+            transcriptQueue.current = transcriptQueue.current.then(async () => {
+              if (await linked) await saveTranscript(liveSessionId, turn);
+            }).catch((error: unknown) => {
+              const detail = error instanceof Error ? error.message : "Connection error";
+              console.warn(`A live transcript turn could not be saved after retries (${detail}); the final transcript is reconciled after the call.`);
+            });
+          }
+          callbacks.current.onTranscript?.(source, message);
+        },
+        onModeChange: ({ mode }) => {
+          if (!alive.current || generation !== connectionGeneration.current) return;
+          duckSpeaking.current = mode === "speaking"; lastAgentTurn.current = performance.now(); setIsSpeaking(mode === "speaking");
+          // A run that finished while Cue was talking gets its reaction as soon as Cue stops.
+          const cue = pendingRunCue.current;
+          if (mode !== "speaking" && cue) { pendingRunCue.current = null; try { conversationRef.current?.sendUserMessage(cue); } catch { /* Next turn still sees the update. */ } }
+        },
+        onDisconnect: (details) => {
+          if (!alive.current || generation !== connectionGeneration.current) return;
+          releaseAudioBoost.current?.();
+          releaseAudioBoost.current = null;
+          startupFailure ??= details?.reason === "error" ? details.message || details.closeReason || "The voice connection was interrupted." : details?.reason === "agent" ? details.closeReason || "The voice service ended the call." : "The voice connection was interrupted. Your code and interview notes are still here.";
           conversationRef.current = null;
-          setVoiceStatus("idle");
+          codeSync.disconnect();
+          setVoiceError(startupFailure);
+          setVoiceStatus("error");
           setIsSpeaking(false);
         },
         onError: (message) => {
-          setVoiceError(voiceStartupError(new Error(message)));
+          if (!alive.current || generation !== connectionGeneration.current) return;
+          startupFailure = voiceStartupError(new Error(message));
+          setVoiceError(startupFailure);
           setVoiceStatus("error");
+          const broken = conversationRef.current;
+          conversationRef.current = null;
+          codeSync.disconnect();
+          if (broken) void broken.endSession().catch(() => {});
         },
       });
+      if (!alive.current || generation !== connectionGeneration.current) { await conversation.endSession(); return; }
+      if (startupFailure) { await conversation.endSession(); throw new Error(startupFailure); }
+      conversationRef.current = conversation;
+      if (liveSessionId) {
+        try {
+          await linkConversation(liveSessionId, conversation.getId());
+          markLinked(true);
+        } catch (error) {
+          markLinked(false);
+          throw error;
+        }
+      }
+      const playback = [...document.querySelectorAll("audio")].find(audio => !existingAudio.has(audio) && audio.srcObject instanceof MediaStream);
+      if (playback) {
+        try {
+          const release = await amplifyInterviewer(playback);
+          if (!alive.current || generation !== connectionGeneration.current || conversationRef.current !== conversation) { release(); return; }
+          releaseAudioBoost.current = release;
+        } catch (error) {
+          console.warn("Interviewer audio boost unavailable", error);
+        }
+      }
+      if (resuming) {
+        conversation.sendContextualUpdate("Connection resumed after an interruption. Transcript so far and submitted code:\n" + JSON.stringify({ transcript: turns.current, submitted_code: submittedCode.current }));
+      }
+      codeSync.connect(context => conversation.sendContextualUpdate(context));
+      // No generic "stay quiet until Submit" cue here: each agent's prompt sets its phase
+      // rules, and that cue stopped Cue from reacting to code while the candidate typed.
+      for (const context of runContexts.current) conversation.sendContextualUpdate(context);
+      if (finalSubmitted.current) conversation.sendContextualUpdate("[Final submission] The final submission happened before this reconnection.");
+      connectedOnce.current = true;
       setVoiceStatus("active");
-      onVoiceStarted?.();
+      setMuted(false);
+      recoveryAttempts.current = 0;
+      callbacks.current.onVoiceStarted?.();
     } catch (error) {
+      if (!alive.current || generation !== connectionGeneration.current) return;
+      const broken = conversationRef.current;
+      conversationRef.current = null;
+      codeSync.disconnect();
+      if (broken) void broken.endSession().catch(() => {});
       setVoiceError(voiceStartupError(error));
       setVoiceStatus("error");
-    }
-  }, [problemSlug, repoChallengeId, systemDesignSlug, voiceStatus, onVoiceStarted, onTranscript]);
+    } finally { if (generation === connectionGeneration.current) startPending.current = false; }
+  }, [problemSlug, repoChallengeId, repoLanguage, systemDesignSlug, codeSync]);
 
-  const endVoiceSession = useCallback(() => {
-    const conversation = conversationRef.current;
-    conversationRef.current = null;
-    if (conversation) void conversation.endSession();
-    setVoiceStatus("idle");
-    setIsSpeaking(false);
-  }, []);
+  const ensureConnection = useCallback(async () => {
+    if (conversationRef.current) return;
+    if (!connectionPromise.current) {
+      const pending = startInterview();
+      connectionPromise.current = pending;
+      void pending.finally(() => { if (connectionPromise.current === pending) connectionPromise.current = null; });
+    }
+    await connectionPromise.current;
+  }, [startInterview]);
+
+  // The call starts only when the candidate clicks Start call (also satisfies browser audio autoplay rules).
+  const [callRequested, setCallRequested] = useState(false);
+  const startCall = useCallback(() => {
+    if (automaticStarted.current || ending) return;
+    automaticStarted.current = true;
+    setCallRequested(true);
+    void ensureConnection();
+  }, [ensureConnection, ending]);
+
+  useEffect(() => {
+    if (voiceStatus !== "error" || ending || finished.current || recoveryAttempts.current >= 3) return;
+    if (/quota|credit|limit|permission|microphone|not configured|not allowed by config|missing required dynamic variables|secure browser|401|403/i.test(voiceError ?? "")) return;
+    const delay = 1000 * 2 ** recoveryAttempts.current++;
+    const timer = setTimeout(() => { void ensureConnection(); }, delay);
+    return () => clearTimeout(timer);
+  }, [voiceStatus, voiceError, ending, ensureConnection]);
+
+  useEffect(() => {
+    if (voiceStatus !== "active" || ending) return;
+    const tick = () => {
+      const conversation = conversationRef.current;
+      if (!conversation || finished.current || callOrigin.current === null) return;
+      const elapsed = (performance.now() - callOrigin.current) / 1000;
+      // Defer while the agent speaks; hidden-tab throttling never queues a burst.
+      if (!nudges.current.due(elapsed, canNudge(performance.now(), lastAgentTurn.current, duckSpeaking.current, nudgeInterval))) return;
+      try {
+        codeSync.flush();
+        conversation.sendUserMessage(interviewNudge(elapsed, finalSubmitted.current));
+      } catch { /* Connection recovery retains the original cadence. */ }
+    };
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [voiceStatus, ending, codeSync, nudgeInterval]);
+
+  useImperativeHandle(controlsRef, () => ({
+    async reviewCode(code) {
+      const conversation = conversationRef.current;
+      if (!conversation) throw new Error("The code snapshot was saved, but the interviewer is unavailable. Your session is still open.");
+      if (finalSubmitted.current) return;
+      codeSync.flush();
+      submittedCode.current = code;
+      conversation.sendContextualUpdate("Final submitted code:\n" + JSON.stringify({ code }));
+      conversation.sendUserMessage(CODE_REVIEW_CUE);
+      finalSubmitted.current = true;
+    },
+    sendContext(text) {
+      const conversation = conversationRef.current;
+      if (!conversation || finished.current) return false;
+      try { conversation.sendContextualUpdate(text); return true; } catch { return false; }
+    },
+    observeRun(run) {
+      const result = JSON.stringify(run.result ?? null).slice(0, 20000);
+      runEvents.current = [...runEvents.current, { run_id: run.run_id, phase: run.phase, language: run.language, result }].slice(-40);
+      const context = "Execution update: " + JSON.stringify(run);
+      runContexts.current = [...runContexts.current, context].slice(-10);
+      try { conversationRef.current?.sendContextualUpdate(context); } catch { /* Replay on reconnect. */ }
+      if (run.phase !== "running" && conversationRef.current && !finished.current) {
+        const cue = runFinishedCue(run.phase, run.result);
+        if (duckSpeaking.current) pendingRunCue.current = cue;
+        else { try { conversationRef.current.sendUserMessage(cue); } catch { /* Next turn still sees the update. */ } }
+      }
+    },
+    async finish() {
+      codeSync.flush();
+      codeSync.disconnect();
+      finished.current = true;
+      roomDuration.current ??= Math.max(0, (performance.now() - roomOrigin) / 1000);
+      connectionGeneration.current++;
+      releaseAudioBoost.current?.();
+      releaseAudioBoost.current = null;
+      const conversation = conversationRef.current;
+      if (conversation) await conversation.endSession();
+      conversationRef.current = null;
+      await transcriptQueue.current;
+      setVoiceStatus("idle"); setIsSpeaking(false);
+      return { transcript: turns.current.slice(liveSavedTurns.current), communication: null, duration_seconds: roomDuration.current, run_events: [...runEvents.current] };
+    },
+  }), [codeSync, roomOrigin]);
 
   const turnCameraOn = useCallback(async () => {
     const requestId = ++cameraRequestRef.current;
@@ -151,6 +373,8 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
   };
 
   useEffect(() => {
+    alive.current = true;
+    const lifecycle = connectionGeneration;
     const requestId = ++cameraRequestRef.current;
     let disposed = false;
 
@@ -174,6 +398,14 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
       });
 
     return () => {
+      alive.current = false;
+      releaseAudioBoost.current?.();
+      releaseAudioBoost.current = null;
+      codeSync.disconnect();
+      lifecycle.current++;
+      automaticStarted.current = false;
+      startPending.current = false;
+      connectionPromise.current = null;
       disposed = true;
       cameraRequestRef.current += 1;
       streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -182,7 +414,7 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
       conversationRef.current = null;
       if (conversation) void conversation.endSession();
     };
-  }, []);
+  }, [codeSync]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -223,17 +455,21 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
           <div className="theme-avatar-ring flex h-[112px] w-[112px] items-center justify-center rounded-full bg-[#e8f1fb] text-5xl ring-[7px]">
             <DuckHead className="size-[100px]" />
           </div>
-          {voiceStatus === "idle" || voiceStatus === "starting" || voiceStatus === "error" ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-gray-300/30 px-5 text-center">
-              <button
-                type="button"
-                onClick={() => void startInterview()}
-                disabled={voiceStatus === "starting"}
-                className="rounded-full bg-[#fac52e] px-5 py-3 text-sm font-semibold text-[#122b50] shadow-lg transition hover:bg-[#ffd75d] disabled:cursor-wait disabled:opacity-70"
-              >
-                {voiceStatus === "starting" ? "Starting interview…" : voiceStatus === "error" ? "Try again" : "Start interview"}
+          {!callRequested && !ending ? (
+            <div className="absolute inset-x-0 inset-y-0 z-10 flex flex-col items-center justify-center gap-3 rounded-[inherit] bg-[#182137]/45 px-5 text-center backdrop-blur-[3px]">
+              <button type="button" onClick={startCall}
+                className="inline-flex items-center gap-2.5 rounded-full px-6 py-3.5 text-base font-semibold shadow-[0_12px_30px_-12px_#000a] transition hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1Z" /></svg>
+                Start call
               </button>
+              <p className="max-w-[230px] text-xs text-white/85">{interviewer} joins as soon as you start. Your microphone will be used.</p>
+            </div>
+          ) : voiceStatus === "idle" || voiceStatus === "starting" || voiceStatus === "error" ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-gray-300/30 px-5 text-center">
+              <p role="status" className="rounded-xl bg-[#fac52e] px-5 py-3 text-sm font-semibold text-[#122b50]">{ending ? "Saving interview..." : voiceStatus === "error" ? "Voice unavailable" : "Connecting interviewer..."}</p>
               {voiceError && <p className="mt-3 max-w-[250px] text-xs text-white/90">{voiceError}</p>}
+              {voiceStatus === "error" && !ending && <button type="button" onClick={() => { recoveryAttempts.current = 0; void ensureConnection(); }}
+                className="mt-3 rounded-full px-4 py-2 text-xs font-semibold">Try again</button>}
             </div>
           ) : (
             <div className="mt-2 flex items-center gap-2 text-[11px] font-medium text-[#dbeafe]" aria-live="polite">
@@ -241,7 +477,7 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
                 <>
                   <span className="flex items-center gap-[3px]" aria-hidden>
                     {[10, 16, 10, 14, 8].map((h, i) => (
-                      <span key={i} className="w-[3px] animate-pulse rounded-full bg-[#4a8cf0]" style={{ height: h, animationDelay: `${i * 120}ms` }} />
+                      <span key={i} className="w-[3px] animate-pulse rounded-full bg-white/80" style={{ height: h, animationDelay: `${i * 120}ms` }} />
                     ))}
                   </span>
                   Speaking…
@@ -255,12 +491,14 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
       <div className="theme-border flex shrink-0 items-center justify-center gap-2.5 border-t py-2.5">
         <button
           type="button"
-          aria-label="Microphone unavailable"
-          title="Microphone is not connected"
-          disabled
-          className="theme-surface theme-body-text flex h-[46px] w-[46px] cursor-not-allowed items-center justify-center rounded-full opacity-60"
+          aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+          title={muted ? "Unmute microphone" : "Mute microphone"}
+          disabled={voiceStatus !== "active"}
+          aria-pressed={muted}
+          onClick={() => { const next = !muted; conversationRef.current?.setMicMuted(next); setMuted(next); }}
+          className="theme-surface theme-body-text flex h-[46px] w-[46px] items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <MicOff />
+          {muted ? <MicOff /> : <svg {...icon}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
         </button>
         <button
           type="button"
@@ -287,12 +525,9 @@ export function VideoCallPanel({ round, interviewer, problemSlug, repoChallengeI
         <button
           type="button"
           aria-label="End interview"
-          onClick={() => {
-            if (window.confirm("End interview?")) {
-              endVoiceSession();
-              onEndInterview();
-            }
-          }}
+          title="End interview and view feedback"
+          disabled={ending}
+          onClick={onEndInterview}
           className="flex h-[46px] w-[46px] items-center justify-center rounded-full bg-[#e2493b] text-white hover:bg-[#ee5b4d]"
         >
           <HangUp />

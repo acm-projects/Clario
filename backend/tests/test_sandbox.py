@@ -1,4 +1,5 @@
 ﻿import json
+import asyncio
 from dataclasses import replace
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -81,8 +82,7 @@ class SandboxRunnerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_incomplete_results_never_pass(self):
         result=await self.run_result([{"ok": True, "output": [0,1]}])
-        self.assertNotEqual(result.status,"Accepted")
-        self.assertEqual((result.passed, result.total), (1, 2))
+        self.assertEqual(result.status,"Runtime Error")
 
     async def test_timeout(self):
         result=await self.run_result(None,124)

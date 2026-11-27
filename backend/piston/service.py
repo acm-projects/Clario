@@ -27,6 +27,8 @@ class TestRunResult:
     cases: list[dict[str, Any]]
     stdout: str
     error: str | None
+    stderr: str = ""
+    exit_code: int | None = None
 
 
 def limit_output(value: str) -> str:
@@ -143,6 +145,7 @@ async def run_problem_tests(
                 [],
                 user_stdout,
                 "Your code took too long to run.",
+                limit_output(stderr), exit_code,
             )
         return TestRunResult(
             "Runtime Error",
@@ -151,7 +154,17 @@ async def run_problem_tests(
             [],
             user_stdout,
             limit_output(stderr) or "Your code crashed.",
+            limit_output(stderr), exit_code,
         )
+
+    if not isinstance(results, list) or len(results) != total or any(
+        not isinstance(row, dict) or type(row.get("ok")) is not bool
+        or (row["ok"] and "output" not in row)
+        or (not row["ok"] and not isinstance(row.get("error"), str))
+        for row in results
+    ):
+        return TestRunResult("Runtime Error", 0, total, [], user_stdout, "The test runner returned incomplete or invalid results.",
+                             limit_output(stderr), exit_code)
 
     case_rows: list[dict[str, Any]] = []
     passed = 0
@@ -193,7 +206,8 @@ async def run_problem_tests(
         else "Wrong Answer"
     )
     return TestRunResult(
-        status, passed, total, case_rows, user_stdout, first_error
+        status, passed, total, case_rows, user_stdout, first_error,
+        limit_output(stderr), exit_code,
     )
 
 
