@@ -9,9 +9,9 @@ import InterviewCalendar from "../components/dashboard/InterviewCalendar";
 import NavbarDashboard from "../components/layout/NavbarDashboard";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useOutletContext } from "react-router-dom";
-import { interviewDays, interviewStreaks } from "../lib/interviewCalendar";
+import { calendarRewards } from "../lib/calendarRewards";
 import type { ProfileContext } from "../lib/profile";
-import { getGreetingCopy, loadRecommendedProblem, loadSessionSummary, loadSkillScores, type SkillScore, type DashboardProblem, type SessionSummary } from "../lib/dashboard";
+import { getGreetingCopy, loadRecommendedProblem, type DashboardProblem } from "../lib/dashboard";
 
 // Dashboard styling uses Tailwind; custom animation keyframes live in index.css.
 const dashboardStyles = {
@@ -19,23 +19,37 @@ const dashboardStyles = {
   "dashboard-welcome": `flex flex-wrap items-center justify-between gap-4 pt-3 pb-0`,
   "dashboard-welcome-copy": `min-w-0 flex-1 [&>p:last-child]:mt-2 [&>p:last-child]:text-[14px] [&>p:last-child]:text-[#687087]`,
   "dashboard-water": `relative pb-10`,
-  "dashboard-grid": `grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [grid-template-areas:"launch_recommendation"_"skills_calendar"] items-stretch gap-6 max-[767px]:grid-cols-[minmax(0,1fr)] max-[767px]:[grid-template-areas:"launch"_"recommendation"_"skills"_"calendar"] max-[767px]:gap-4`,
+  "dashboard-grid": `grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [grid-template-areas:"launch_recommendation"_"activity_activity"] items-stretch gap-6 max-[767px]:grid-cols-[minmax(0,1fr)] max-[767px]:[grid-template-areas:"launch"_"recommendation"_"activity"] max-[767px]:gap-4`,
   "dashboard-glass": `relative min-w-0 rounded-[28px] border border-[#e4e2db] bg-[#fffdf8] p-7 text-[#182137] [scroll-margin-block:24px_240px] shadow-[0_16px_40px_-24px_#18213725] transition-[border-color,box-shadow] duration-200 max-[479px]:p-5  group-data-[tour-active=true]/dashboard:data-[tour-highlight=true]:opacity-100 group-data-[tour-active=true]/dashboard:data-[tour-highlight=true]:border-[#4566ed] group-data-[tour-active=true]/dashboard:data-[tour-highlight=true]:shadow-[0_0_0_3px_#4566ed40] motion-reduce:transition-none`,
   "dashboard-launch": `[grid-area:launch] isolate grid min-h-[410px] grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-0 overflow-hidden border-transparent! bg-[#4566ed]! p-8! text-white max-[639px]:grid-cols-1 max-[639px]:p-6!`,
   "dashboard-launch-copy": `relative z-10 min-w-0 [&>p:last-of-type]:mt-5 [&>p:last-of-type]:text-[14px] [&>p:last-of-type]:leading-[1.8] [&>p:last-of-type]:text-[#dce3ff]`,
   "dashboard-start": `mt-5 inline-flex min-h-14 items-center justify-center gap-3 rounded-[18px] bg-[#ffdf4f] px-5 py-3 text-[14px] font-semibold text-[#182137] transition-colors hover:bg-[#f4cf37] motion-reduce:transition-none`,
   "dashboard-recommendation": `[grid-area:recommendation] flex min-h-[410px] flex-col border-transparent! bg-[#ffdf4f]! p-8! max-[479px]:p-6!`,
   "dashboard-recommendation-empty": `[&>p]:mt-3 [&>p]:text-base [&>p]:font-medium [&>span]:mt-1.5 [&>span]:block [&>span]:text-xs [&>span]:leading-[1.6] [&>span]:text-[#58627b]`,
-  "dashboard-progress-group": `contents`,
-  "dashboard-skills": `[grid-area:skills] [&_h2]:text-[17px] [&_h2]:font-semibold [&_h2]:tracking-[-.025em] [&_figure]:mt-2 [&_svg]:max-w-[340px] [&_svg_text]:fill-[#58627b] [&_figcaption]:mt-3 [&_figcaption]:rounded-lg [&_figcaption]:border [&_figcaption]:border-white/38 [&_figcaption]:bg-white/38 [&_figcaption]:px-3 [&_figcaption]:py-2.5 [&_figcaption]:shadow-[inset_0_1px_0_rgb(255_255_255/.65)] [&_figcaption_p]:text-[14px] [&_figcaption_p]:leading-[1.6] [&_figcaption_p+p]:mt-1`,
+  "dashboard-activity": `[grid-area:activity] grid min-w-0 grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)] items-start gap-6 max-[767px]:grid-cols-1`,
+  "dashboard-progress-group": `grid min-w-0 content-start gap-6`,
+  "dashboard-skills": `@container self-start pb-6 max-[479px]:pb-6 [&_h2]:text-[17px] [&_h2]:font-semibold [&_h2]:tracking-[-.025em]`,
   "dashboard-section-heading": `flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 [&>span]:text-[14px] [&>span]:text-[#58627b] max-[479px]:items-baseline`,
-  "dashboard-skill-values": `mt-1 grid gap-0 border-t border-white/45 [&>div]:flex [&>div]:justify-between [&>div]:gap-3.5 [&>div]:border-b [&>div]:border-white/45 [&>div]:py-[7px] [&>div]:text-[14px] [&_dt]:text-[#58627b] [&_dd]:text-[14px] [&_dd]:font-medium [&_dd]:text-[#182137] [&_dd]:tabular-nums`,
-  "dashboard-calendar": `[grid-area:calendar] p-[18px] [&_.dashboard-card]:bg-transparent [&_.dashboard-card]:p-0 [&_.dashboard-card]:shadow-none [&_.dashboard-card_h2]:text-[17px] [&_.dashboard-card_h2]:font-semibold [&_.dashboard-card_h2]:tracking-[-.025em] [&_.dashboard-card>p:first-of-type]:mt-[5px] [&_.dashboard-card>p:first-of-type]:text-[14px] [&_.dashboard-card>.grid-cols-2]:mt-2.5 [&_.dashboard-card>.grid-cols-2]:gap-2 [&_.dashboard-card>.grid-cols-2>div]:rounded-[10px] [&_.dashboard-card>.grid-cols-2>div]:border [&_.dashboard-card>.grid-cols-2>div]:border-[#b6c9f2] [&_.dashboard-card>.grid-cols-2>div]:bg-[#dce7ff] [&_.dashboard-card>.grid-cols-2>div]:bg-none [&_.dashboard-card>.grid-cols-2>div]:px-3 [&_.dashboard-card>.grid-cols-2>div]:py-2 [&_.dashboard-card>.grid-cols-2>div]:shadow-[0_3px_0_#a9bfe9,0_5px_10px_-5px_#18213725,inset_0_1px_0_#ffffff80] [&_.dashboard-card>.grid-cols-2_p:first-child]:text-[23px] [&_.dashboard-card>.grid-cols-2_p:first-child]:leading-[1.2] [&_.dashboard-card>.mb-4]:mt-3 [&_.dashboard-card>.mb-4]:mb-1.5 [&_.dashboard-card>.grid-cols-7]:gap-[3px] [&_.dashboard-card_.aspect-square]:aspect-auto [&_.dashboard-card_.aspect-square]:min-h-8 [&_.dashboard-card_.aspect-square]:rounded-lg [&_.dashboard-card_.aspect-square]:text-xs [&_.dashboard-card>p:last-child]:mt-1.5 [&_.dashboard-card>p:last-child]:rounded-lg [&_.dashboard-card>p:last-child]:border [&_.dashboard-card>p:last-child]:border-white/38 [&_.dashboard-card>p:last-child]:bg-white/38 [&_.dashboard-card>p:last-child]:px-2.5 [&_.dashboard-card>p:last-child]:py-2 [&_.dashboard-card>p:last-child]:text-[14px] [&_.dashboard-card>p:last-child]:shadow-[inset_0_1px_0_rgb(255_255_255/.65)] [&_.dashboard-card>.mt-4:last-of-type]:mt-2`,
+  "dashboard-streak-card": `[&_.dashboard-streak-tiles>div]:rounded-[10px] [&_.dashboard-streak-tiles>div]:border [&_.dashboard-streak-tiles>div]:border-[#b6c9f2] [&_.dashboard-streak-tiles>div]:bg-[#dce7ff] [&_.dashboard-streak-tiles>div]:bg-none [&_.dashboard-streak-tiles>div]:px-3 [&_.dashboard-streak-tiles>div]:py-2 [&_.dashboard-streak-tiles>div]:shadow-[0_3px_0_#a9bfe9,0_5px_10px_-5px_#18213725,inset_0_1px_0_#ffffff80] [&_.dashboard-streak-tiles_p:first-child]:text-[23px] [&_.dashboard-streak-tiles_p:first-child]:leading-[1.2]`,
+  "dashboard-calendar": `self-start p-[18px] [&_.dashboard-card]:bg-transparent [&_.dashboard-card]:p-0 [&_.dashboard-card]:shadow-none [&_.dashboard-card_h2]:text-[17px] [&_.dashboard-card_h2]:font-semibold [&_.dashboard-card_h2]:tracking-[-.025em] [&_.dashboard-card>p:first-of-type]:mt-[5px] [&_.dashboard-card>p:first-of-type]:text-[14px] [&_.dashboard-card>.mb-4]:mt-3 [&_.dashboard-card>.mb-4]:mb-1.5 [&_.dashboard-card>.grid-cols-7]:gap-[3px] [&_.dashboard-card_.aspect-square]:aspect-auto [&_.dashboard-card_.aspect-square]:min-h-8 [&_.dashboard-card_.aspect-square]:rounded-lg [&_.dashboard-card_.aspect-square]:text-xs`,
 } as const;
 
 type LoadState<T> = { loading: boolean; data: T | null; error: string | null };
 const initialLoad = { loading: true, data: null, error: null };
 
+const demoCalendar = {
+  today: new Date("2026-12-02T18:00:00Z"),
+  completionDates: [
+    "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02",
+  ].map(day => `${day}T17:00:00Z`),
+  duckyMessage: "Five days in a row! You’re building a habit—keep your streak going tomorrow.",
+};
+const demoStreak = calendarRewards(demoCalendar.completionDates, demoCalendar.today);
+const demoInterviews = demoCalendar.completionDates.map(endedAt => ({
+  id: `demo-${endedAt.slice(0, 10)}`,
+  title: "Demo interview",
+  endedAt,
+}));
 
 export default function Dashboard() {
   const { profile, user } = useOutletContext<ProfileContext>();
@@ -71,10 +85,7 @@ export default function Dashboard() {
   }
 
   const [problem, setProblem] = useState<LoadState<DashboardProblem>>(initialLoad);
-  const [sessions, setSessions] = useState<LoadState<SessionSummary>>(initialLoad);
-  const [skills, setSkills] = useState<LoadState<SkillScore[]>>(initialLoad);
   const [problemRetry, setProblemRetry] = useState(0);
-  const [sessionRetry, setSessionRetry] = useState(0);
   const name = profile.display_name?.trim();
   const visitKey = "clario:dashboard-visited:v1:" + user.id;
   const [returningUser] = useState(() => {
@@ -86,23 +97,6 @@ export default function Dashboard() {
   }, [visitKey]);
   const greeting = returningUser ? "Welcome back" : "Welcome";
   const welcomeText = name ? greeting + ", " + name + "." : greeting + ".";
-  const [calendarNow, setCalendarNow] = useState(() => new Date());
-  useEffect(() => {
-    const updateClock = () => setCalendarNow(new Date());
-    const refreshActivity = () => {
-      updateClock();
-      if (document.visibilityState === "visible") setSessionRetry(value => value + 1);
-    };
-    const timer = window.setInterval(updateClock, 30_000);
-    window.addEventListener("focus", refreshActivity);
-    document.addEventListener("visibilitychange", refreshActivity);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", refreshActivity);
-      document.removeEventListener("visibilitychange", refreshActivity);
-    };
-  }, []);
-  const streak = interviewStreaks(interviewDays(sessions.data?.completionDates ?? [], calendarNow), calendarNow).current;
 
   useEffect(() => {
     let active = true;
@@ -120,32 +114,14 @@ export default function Dashboard() {
     return () => { active = false; };
   }, [profile.starting_difficulty, problemRetry]);
 
-  useEffect(() => {
-    let active = true;
-    setSessions(initialLoad);
-    setSkills(initialLoad);
-    void loadSessionSummary().then(data => {
-      if (active) setSessions({ loading: false, data, error: null });
-    }).catch(() => {
-      if (active) setSessions({ loading: false, data: null, error: "We couldn't load your interview history." });
-    });
-    void loadSkillScores().then(data => {
-      if (active) setSkills({ loading: false, data, error: null });
-    }).catch(() => {
-      if (active) setSkills({ loading: false, data: null, error: "We couldn't load your skill feedback." });
-    });
-    return () => { active = false; };
-  }, [sessionRetry]);
-
 
   const shell = "relative z-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:pl-[calc(var(--sidebar-width)+48px)] lg:pr-8";
-  const muted = "mt-3 text-xs leading-7 text-[#687087]";
   return <main data-tour-invited={tourInvited && !tourActive} data-tour-active={tourActive} className={["practice-dashboard app-sidebar-layout [&.app-sidebar-layout:has(.sidebar-collapsed)]:[--sidebar-width:var(--sidebar-compact)] relative isolate min-h-svh overflow-clip pt-2 font-sans lg:pt-6 [--sidebar-width:224px] has-[.sidebar-collapsed]:[--sidebar-width:80px] [&_button]:cursor-pointer [&_:is(button,a):focus-visible]:outline-2 [&_:is(button,a):focus-visible]:outline-offset-4 [&_:is(button,a):focus-visible]:outline-[#3054ed] [&_>.app-sidebar]:mx-4 sm:[&_>.app-sidebar]:mx-6 lg:[&_>.app-sidebar]:mx-0", dashboardStyles["practice-dashboard"]].join(" ")}>
     <PageClouds />
     <NavbarDashboard onStartTour={openTour} tourActive={tourActive} />
     <div className={shell}><header id="dashboard-welcome" className={["dashboard-welcome", dashboardStyles["dashboard-welcome"]].join(" ")}>
       <PageHeading eyebrow="YOUR DIGITAL PRACTICE ROOM" title={<TextType key={welcomeText} as="span" text={welcomeText} typingSpeed={75} initialDelay={200} loop={false} showCursor cursorCharacter="|" cursorBlinkDuration={0.6} startOnVisible />} subtitle={getGreetingCopy(profile)} />
-      <div className="flex items-center gap-3"><span className="dashboard-streak rounded-full bg-[#fff0a3] px-4 py-2 text-xs text-[#182137]">{sessions.loading ? "Loading streak..." : sessions.error ? "Streak unavailable" : streak + " day" + (streak === 1 ? "" : "s") + " streak"}</span><span className="grid size-12 place-items-center rounded-2xl bg-[#3054ed] font-semibold italic text-white" aria-label={name || "Your profile"}>{name ? name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase() : "C"}</span></div>
+      <div className="flex items-center gap-3"><span className="dashboard-streak rounded-full bg-[#fff0a3] px-4 py-2 text-xs text-[#182137]">{demoStreak.current + " day" + (demoStreak.current === 1 ? "" : "s") + " streak"}</span><span className="grid size-12 place-items-center rounded-2xl bg-[#3054ed] font-semibold italic text-white" aria-label={name || "Your profile"}>{name ? name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase() : "C"}</span></div>
     </header></div>
     <section aria-label="Your practice dashboard" className={["dashboard-water relative isolate pb-8", dashboardStyles["dashboard-water"]].join(" ")}>
       <div className={shell}>
@@ -155,7 +131,6 @@ export default function Dashboard() {
             <div className={["dashboard-launch-copy", dashboardStyles["dashboard-launch-copy"]].join(" ")}><span className="inline-flex items-center gap-2 rounded-full bg-[#e9edff]/90 px-3 py-2 font-mono text-[14px] font-semibold text-[#4566ed]"><span className="size-2 rounded-full bg-[#2cbe94] shadow-[0_0_0_4px_#2cbe9422]" aria-hidden="true" />AI interviewer online</span><h2 className="mt-8 text-[clamp(30px,3.3vw,48px)] font-semibold leading-[1.05] tracking-[-.05em] text-white">Ready to think<br />out loud?</h2><p>Practice your approach, explain your reasoning, and build interview confidence.</p><Link to="/interview" className={dashboardStyles["dashboard-start"]}><svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>Start an interview</Link></div>
             <button ref={duckRef} type="button" onClick={event => openTour(event.currentTarget)} aria-label="Take a dashboard tour with your typing duck coach" aria-haspopup="dialog" aria-expanded={tourActive} aria-controls="dashboard-tour" className="relative z-0 mx-auto aspect-[5/6] w-full max-w-[360px] self-center justify-self-center border-0 bg-transparent p-0 shadow-none max-[639px]:mt-5 max-[639px]:w-[85%] focus-visible:outline-white!"><TypingDuck /></button>
           </section>
-          <section id="dashboard-calendar" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "calendar"} className={["dashboard-glass dashboard-calendar", dashboardStyles["dashboard-glass"], dashboardStyles["dashboard-calendar"]].join(" ")}><InterviewCalendar userId={user.id} interviews={sessions.data?.completedInterviews ?? []} completionDates={sessions.data?.completionDates ?? []} loading={sessions.loading} unavailable={Boolean(sessions.error)} now={calendarNow} />{sessions.error && <InlineError message="Interview activity is unavailable." onRetry={() => setSessionRetry(value => value + 1)} />}</section>
           <section id="dashboard-recommendation" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "recommendation"} aria-labelledby="recommendation-heading" className={["dashboard-glass dashboard-recommendation",dashboardStyles["dashboard-glass"],dashboardStyles["dashboard-recommendation"]].join(" ")}>
             <div className="flex items-center justify-between gap-4"><h2 id="recommendation-heading" className="font-mono text-[14px] font-medium tracking-[.14em]">NEXT UP FOR YOU</h2><svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m14 3 1.5 4.5L20 9l-4.5 1.5L14 15l-1.5-4.5L8 9l4.5-1.5ZM5 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg></div>
             {problem.loading ? <p role="status" className="mt-12 text-sm">Finding your next problem...</p> : problem.error ? <InlineError message={problem.error} onRetry={() => setProblemRetry(value=>value+1)} /> : problem.data ? <>
@@ -166,9 +141,13 @@ export default function Dashboard() {
               <Link to="/interview?mode=recommended" state={{selectedProblem:{slug:problem.data.slug,title:problem.data.title,difficulty:problem.data.difficulty}}} className="mt-auto flex min-h-12 items-center justify-center gap-4 rounded-[14px] border border-[#182137]/25 bg-white/15 px-4 py-3 text-[14px] font-semibold transition-colors hover:bg-white/30">Practice this problem <span aria-hidden="true">&#8594;</span></Link>
             </> : <div className="flex flex-1 flex-col justify-center"><h3 className="mt-8 text-3xl leading-tight tracking-tight">Your next challenge<br />starts here.</h3><p className="mt-4 text-sm leading-7">Choose a problem from the library to start practicing.</p><Link to="/problems" className="mt-8 flex min-h-12 items-center justify-center gap-4 rounded-[14px] border border-[#182137]/25 bg-white/15 px-4 py-3 text-[14px] font-semibold hover:bg-white/30">Explore the library <span aria-hidden="true">&#8594;</span></Link></div>}
           </section>
-          <div className={["dashboard-progress-group", dashboardStyles["dashboard-progress-group"]].join(" ")}>
-          <section id="dashboard-skills" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "skills"} className={["dashboard-glass dashboard-skills", dashboardStyles["dashboard-glass"], dashboardStyles["dashboard-skills"]].join(" ")}><div className={["dashboard-section-heading", dashboardStyles["dashboard-section-heading"]].join(" ")}><h2 className="text-xl font-semibold tracking-tight text-[#182137]">Your skill signal</h2><span>Interview progress</span></div>{skills.loading ? <p role="status" className={muted}>Loading your feedback...</p> : skills.error ? <InlineError message={skills.error} onRetry={() => setSessionRetry(value => value + 1)} /> : <SkillRadar scores={skills.data ?? []} />}</section>
-
+          <div className={dashboardStyles["dashboard-activity"]}>
+            <div className={["dashboard-progress-group", dashboardStyles["dashboard-progress-group"]].join(" ")}>
+              <InterviewStreak streak={demoStreak} />
+              <section id="dashboard-skills" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "skills"} className={["dashboard-glass dashboard-skills", dashboardStyles["dashboard-glass"], dashboardStyles["dashboard-skills"]].join(" ")}><div className={["dashboard-section-heading", dashboardStyles["dashboard-section-heading"]].join(" ")}><h2 className="text-xl font-semibold tracking-tight text-[#182137]">Your skill signal</h2><span>Interview progress</span></div><SkillMeters /></section>
+              <DuckyMessage message={demoCalendar.duckyMessage} />
+            </div>
+            <section id="dashboard-calendar" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "calendar"} className={["dashboard-glass dashboard-calendar", dashboardStyles["dashboard-glass"], dashboardStyles["dashboard-calendar"]].join(" ")}><InterviewCalendar userId={`demo:december-2026:${user.id}`} interviews={demoInterviews} completionDates={demoCalendar.completionDates} streak={demoStreak} now={demoCalendar.today} demo /></section>
           </div>
         </div>
       </div>
@@ -177,45 +156,73 @@ export default function Dashboard() {
   </main>;
 }
 
-// A previous profile can be supplied later without inventing historical scores.
-function SkillRadar({ scores, previousScores }: { scores: SkillScore[]; previousScores?: SkillScore[] }) {
-  const axes = [
-    { key: "Technical", label: "Technical", x: 170, y: 46 },
-    { key: "Communication", label: "Communication", x: 88, y: 188 },
-    { key: "Reasoning", label: "Reasoning", x: 252, y: 188 },
-  ];
-  const center = { x: 170, y: 141 };
-  const values = (data: SkillScore[]) => axes.map((axis) => {
-    const score = data.find((item) => item.label === axis.key)?.score;
-    return typeof score === "number" && Number.isFinite(score) && score >= 0 && score <= 100 ? score : null;
-  });
-  const current = values(scores);
-  const previous = previousScores ? values(previousScores) : null;
-  const hasData = current.some((score) => score !== null);
-  const complete = current.every((score) => score !== null);
-  const point = (index: number, scale: number) => ({ x: center.x + (axes[index].x - center.x) * scale, y: center.y + (axes[index].y - center.y) * scale });
-  const polygon = (scales: number[]) => scales.map((scale, index) => { const p = point(index, scale); return `${p.x},${p.y}`; }).join(" ");
-  const gridPolygon = (scale: number) => Array.from({ length: 6 }, (_, index) => { const angle = (-90 + index * 60) * Math.PI / 180; return `${center.x + Math.cos(angle) * 95 * scale},${center.y + Math.sin(angle) * 95 * scale}`; }).join(" ");
-  const description = hasData ? axes.map((axis, index) => `${axis.label}: ${current[index] === null ? "not enough data" : `${current[index]} out of 100`}`).join(". ") : "Your skill profile has no interview scores yet.";
+function InterviewStreak({ streak }: { streak: ReturnType<typeof calendarRewards> }) {
+  return <section aria-labelledby="streak-heading" className={["dashboard-streak-card", dashboardStyles["dashboard-glass"], dashboardStyles["dashboard-streak-card"]].join(" ")}>
+    <h2 id="streak-heading" className="text-[17px] font-semibold tracking-[-.025em]">Interview streak</h2>
+    <div className="dashboard-streak-tiles mt-2.5 grid grid-cols-2 gap-2">
+      <div className="rounded-xl bg-[#e7f0fc] px-4 py-3"><p className="flex flex-wrap items-center gap-1 text-2xl font-semibold text-[#2378db]"><svg aria-hidden="true" viewBox="0 0 24 24" className="mr-1 h-5 w-5 shrink-0" fill="#ffdf4f" stroke="#182137" strokeWidth="1.5"><path d="M12 3c1 5-4 5-2 9 1-2 3-2 4-5 3 3 5 6 4 9a6 6 0 0 1-12 0c-1-4 3-7 6-13Z" /></svg>{streak.current}<span className="ml-1 text-xs font-normal">days</span></p><p className="mt-1 text-[14px] text-[#55595c]">Current streak</p><p className="mt-1 text-xs text-[var(--text-muted)]">{streak.status === "active-today" ? "Continued today" : streak.status === "continue-today" ? "Continue today" : "Start a fresh streak"}</p></div>
+      <div className="rounded-xl bg-cream-gradient px-4 py-3"><p className="flex flex-wrap items-center gap-1 text-2xl font-semibold"><svg aria-hidden="true" viewBox="0 0 24 24" className="mr-1 h-5 w-5 shrink-0" fill="#ffdf4f" stroke="#182137" strokeWidth="1.5"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Zm4 10v5m-4 3h8v-3H8v3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4" /></svg>{streak.longest}<span className="ml-1 text-xs font-normal">days</span></p><p className="mt-1 text-[14px] text-[#55595c]">Longest streak</p></div>
+    </div>
+  </section>;
+}
 
-  return <figure className="m-0 mt-3">
-    <svg viewBox="0 0 340 280" className="mx-auto block h-auto w-full max-w-[380px] font-detail" role="img" aria-label={description}>
-      {/* Grid rings are scale guides, never placeholder performance values. */}
-      {[0.25, 0.5, 0.75, 1].map((scale) => <polygon key={scale} points={gridPolygon(scale)} fill="none" stroke="#182137" strokeWidth="1.2" strokeDasharray="2 5" opacity="0.75" />)}
-      {axes.map((axis) => <line key={axis.key} x1={center.x} y1={center.y} x2={axis.x} y2={axis.y} stroke="#182137" strokeWidth="1.2" strokeDasharray="2 4" />)}
-      {previous?.every((score) => score !== null) && <polygon points={polygon(previous.map((score) => score! / 100))} fill="none" stroke="#9faebd" strokeWidth="1.5" strokeDasharray="4 4" />}
-      {complete && <polygon points={polygon(current.map((score) => score! / 100))} fill="#8bbef2" fillOpacity="0.32" stroke="none" />}
-      <text x="170" y="21" textAnchor="middle" fontSize="12" fill="#687087">Technical</text>
-      <text x="88" y="260" textAnchor="middle" fontSize="12" fill="#687087">Communication</text>
-      <text x="252" y="256" textAnchor="middle" fontSize="12" fill="#687087">Reasoning</text>
-    </svg>
-    <dl className={["dashboard-skill-values", dashboardStyles["dashboard-skill-values"]].join(" ")}>{axes.map((axis, index) => <div key={axis.key}><dt>{axis.key === "Reasoning" ? "Reasoning" : axis.label}</dt><dd>{current[index] === null ? "Awaiting feedback" : current[index] + " / 100"}</dd></div>)}</dl>
-    <figcaption className="rounded-xl bg-cream-gradient px-4 py-3 text-left">
-      <p className="text-sm font-medium text-[#58627b]">{hasData ? "Your interview profile" : "Your skill profile will take shape here."}</p>
-      <p className="mt-2 text-xs leading-6 text-[#777a7c]">{hasData ? complete ? "Averages from your saved interview feedback, matching Your Progress." : "Some skills are still awaiting feedback. Missing scores stay unplotted." : "Complete your first interview to unlock your baseline."}</p>
-      {previous?.every((score) => score !== null) && <p className="mt-2 text-[14px] text-[#777a7c]">Blue: current Ã‚Â· Dotted: previous</p>}
-    </figcaption>
-  </figure>;
+function DuckyMessage({ message }: { message: string }) {
+  const parts = message.split(/(\b\d+-day (?:streak|milestone)\b|\b\d+(?: more| different)? days?\b)/gi);
+
+  return <section aria-labelledby="ducky-message-heading" className="grid min-w-0 grid-cols-[clamp(3.25rem,22%,5rem)_minmax(0,1fr)] items-center gap-3.5 rounded-[28px] border border-[#c8daf6] bg-[#e7f0fc] p-4 text-[color:#182137] shadow-[0_8px_24px_-16px_#18213745] sm:p-5">
+    <div className="relative">
+      <span aria-hidden="true" className="pointer-events-none absolute -top-1 right-0 text-sm text-[#4566ed]/55">✦</span>
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 text-xs text-[#9b7920]/65">✦</span>
+      <img src={import.meta.env.BASE_URL + "duckhead.png"} alt="" width={80} height={80} className="aspect-square w-full object-contain" />
+    </div>
+    <div className="relative min-w-0 rounded-2xl bg-[#fff7df] px-3.5 py-3 before:absolute before:top-1/2 before:-left-1.5 before:size-3 before:-translate-y-1/2 before:rotate-45 before:bg-inherit before:content-['']">
+      <h2 id="ducky-message-heading" className="text-[15px] font-bold">Ducky says…</h2>
+      <p className="mt-1 text-sm leading-relaxed">
+        {parts.map((part, index) => index % 2 === 0 ? part :
+          <mark key={index} className="rounded-sm bg-[#ffdf4f]/65 px-0.5 font-semibold text-inherit">{part}</mark>,
+        )}
+      </p>
+    </div>
+  </section>;
+}
+
+const skillSignal = {
+  Technical: { score: 47, fill: "#4566ed", icon: "m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" },
+  Communication: { score: 49.6, fill: "#ffdf4f", icon: "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 5h10M7 12h7" },
+  Reasoning: { score: 45.8, fill: "#2cbe94", icon: "M9 18h6m-5 4h4m-5-7c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7" },
+};
+
+function SkillMeters() {
+  return <ul className="mt-5 grid gap-3.5">
+    {Object.entries(skillSignal).map(([label, skill]) => {
+      const score = Math.min(100, Math.max(0, skill.score));
+      return <li key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 @min-[360px]:grid-cols-[9.5rem_minmax(0,1fr)_3.5rem]">
+        <span className="col-start-1 row-start-1 flex items-center gap-2 text-sm text-[#58627b]">
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d={skill.icon} />
+          </svg>
+          {label}
+        </span>
+        <span aria-hidden="true" className="skill-meter-value col-start-2 row-start-1 text-right text-sm font-medium text-[#182137] tabular-nums @min-[360px]:col-start-3">{score}%</span>
+        <div
+          role="meter"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={score}
+          aria-valuetext={`${score}%`}
+          className="col-span-2 col-start-1 row-start-2 grid min-w-0 grid-cols-10 gap-1 @min-[360px]:col-span-1 @min-[360px]:col-start-2 @min-[360px]:row-start-1"
+        >
+          {Array.from({ length: 10 }, (_, index) => {
+            const fillPercent = Math.min(100, Math.max(0, score * 10 - index * 100));
+            return <span aria-hidden="true" key={index} className="skill-meter-block h-2.5 overflow-hidden rounded-sm bg-[#eae5da]">
+              <span className="block h-full" style={{ width: `${fillPercent}%`, backgroundColor: skill.fill }} />
+            </span>;
+          })}
+        </div>
+      </li>;
+    })}
+  </ul>;
 }
 
 function InlineError({ message, onRetry }: { message: string; onRetry: () => void }) {

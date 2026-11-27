@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { chicagoDate, interviewDays } from "../../lib/interviewCalendar";
 
-import { calendarRewards, interviewsOnDay, type CalendarInterview } from "../../lib/calendarRewards";
+import { interviewsOnDay, type calendarRewards, type CalendarInterview } from "../../lib/calendarRewards";
 import InterviewDayDetails from "./InterviewDayDetails";
 import StreakCelebration from "./StreakCelebration";
 import DuckyFootsteps, { DuckyFeetIcon } from "./DuckyFootsteps";
 import { duckFootstepTrail } from "../../lib/duckFootsteps";
 
-export default function InterviewCalendar({ completionDates, interviews = [], userId, loading = false, unavailable = false, now = new Date() }: { completionDates: string[]; interviews?: CalendarInterview[]; userId: string; loading?: boolean; unavailable?: boolean; now?: Date }) {
+export default function InterviewCalendar({ completionDates, interviews = [], userId, loading = false, unavailable = false, streak, now = new Date(), demo = false }: { completionDates: string[]; interviews?: CalendarInterview[]; userId: string; loading?: boolean; unavailable?: boolean; streak: ReturnType<typeof calendarRewards>; now?: Date; demo?: boolean }) {
   const today = chicagoDate(now);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [selected, setSelected] = useState<string | null>(null);
@@ -19,7 +19,6 @@ export default function InterviewCalendar({ completionDates, interviews = [], us
   const activity = interviewDays(completionDates, now);
   const counts = new Map(activity.map((day) => [day.date, day.count]));
   const footstepTrail = duckFootstepTrail(activity, month);
-  const streak = calendarRewards(completionDates, now);
   const ready = !loading && !unavailable;
   const selectedInterviews = selected ? interviewsOnDay(interviews, selected, now) : [];
   const selectedCount = selected ? counts.get(selected) ?? 0 : 0;
@@ -39,10 +38,6 @@ export default function InterviewCalendar({ completionDates, interviews = [], us
       </span>
     </div>
     <p className="mt-2 text-xs leading-5 text-[#777a7c]">Completed interviews (Chicago time)</p>
-    <div className="mt-4 grid grid-cols-2 gap-3">
-      <div className="rounded-xl bg-[#e7f0fc] px-4 py-3"><p className="flex flex-wrap items-center gap-1 text-2xl font-semibold text-[#2378db]"><svg aria-hidden="true" viewBox="0 0 24 24" className="mr-1 h-5 w-5 shrink-0" fill="#ffdf4f" stroke="#182137" strokeWidth="1.5"><path d="M12 3c1 5-4 5-2 9 1-2 3-2 4-5 3 3 5 6 4 9a6 6 0 0 1-12 0c-1-4 3-7 6-13Z" /></svg>{loading || unavailable ? "--" : streak.current}<span className="ml-1 text-xs font-normal">days</span></p><p className="mt-1 text-[14px] text-[#55595c]">Current streak</p>{ready && <p className="mt-1 text-xs text-[var(--text-muted)]">{streak.status === "active-today" ? "Continued today" : streak.status === "continue-today" ? "Continue today" : "Start a fresh streak"}</p>}</div>
-      <div className="rounded-xl bg-cream-gradient px-4 py-3"><p className="flex flex-wrap items-center gap-1 text-2xl font-semibold"><svg aria-hidden="true" viewBox="0 0 24 24" className="mr-1 h-5 w-5 shrink-0" fill="#ffdf4f" stroke="#182137" strokeWidth="1.5"><path d="M8 3h8v6a4 4 0 0 1-8 0V3Zm4 10v5m-4 3h8v-3H8v3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4" /></svg>{loading || unavailable ? "--" : streak.longest}<span className="ml-1 text-xs font-normal">days</span></p><p className="mt-1 text-[14px] text-[#55595c]">Longest streak</p></div>
-    </div>
     <StreakCelebration key={userId} userId={userId} longest={streak.longest} ready={ready} />
     {ready && <div className="mt-4 rounded-xl border border-[var(--border)] px-3 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-1 text-xs"><p className="font-semibold">{streak.progress.next ? `Next milestone: ${streak.progress.next} days` : "30-day milestone reached!"}</p><span className="text-[var(--text-muted)]">{streak.progress.next ? `${streak.current} / ${streak.progress.next} days` : `${streak.current} days and counting`}</span></div>
@@ -74,7 +69,6 @@ export default function InterviewCalendar({ completionDates, interviews = [], us
     <p className="mt-3 rounded-xl bg-cream-gradient px-3 py-3 text-xs leading-5 text-[#55595c]" role="status">
       {unavailable ? "Interview activity is unavailable. Retry below to load your calendar." : loading ? "Loading interview activity..." : selected ? `${new Date(`${selected}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}: ${selectedCount} completed ${selectedCount === 1 ? "interview" : "interviews"}.` : monthCount ? `${monthCount} interview ${monthCount === 1 ? "day" : "days"} this month. Keep it going!` : "No interviews this month yet. Your completed interviews will light up here."}
     </p>
-    {selected && ready && <InterviewDayDetails day={selected} interviews={selectedInterviews} />}
-    <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-[var(--surface-blue)] p-3"><img src={import.meta.env.BASE_URL + "duckhead.png"} alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" /><p className="text-xs leading-5 text-[var(--text-muted)]"><span className="mb-0.5 block font-semibold text-[var(--text)]">Ducky says</span>{unavailable ? "I'll cheer you on once your interview activity is available." : loading ? "Checking your practice days..." : streak.message}</p></div>
+    {selected && ready && <InterviewDayDetails day={selected} interviews={selectedInterviews} demo={demo} />}
   </section>;
 }
