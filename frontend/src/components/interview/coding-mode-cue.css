@@ -1,0 +1,164 @@
+.coding-cue-scene {
+  --cue-delay: 0s;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 15rem);
+  height: 8.5rem;
+  flex-shrink: 0;
+  align-self: center;
+  pointer-events: none;
+}
+
+.coding-cue-scene[data-mode="custom"] { --cue-delay: 0.45s; }
+.coding-cue-scene[data-mode="surprise_me"] { --cue-delay: 0.9s; }
+.coding-cue-scene[data-mode="company"] { --cue-delay: 1.35s; }
+
+.coding-cue-character {
+  position: absolute;
+  inset: 0 auto 0 4%;
+  width: 51%;
+}
+
+.coding-cue-sprite {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: min(5.25rem, 100%);
+  aspect-ratio: 1 / 2;
+  translate: -50% -50%;
+  background-repeat: no-repeat;
+  background-size: 800% 400%;
+  background-position: 0% 66.666667%;
+}
+
+[data-mode="recommended"] .coding-cue-sprite { background-position-x: 57.142857%; }
+[data-mode="custom"] .coding-cue-sprite { background-position-x: 71.428571%; }
+[data-mode="company"] .coding-cue-sprite { background-position-x: 42.857143%; }
+
+.coding-cue-briefcase {
+  position: absolute;
+  top: 62%;
+  left: 35%;
+  width: min(15%, 2rem);
+}
+
+.coding-cue-props {
+  position: absolute;
+  right: 0;
+  bottom: 0.375rem;
+  width: min(53%, 7.125rem);
+  overflow: visible;
+  color: #182137;
+}
+
+.cue-picked-sparkle,
+.cue-choice-outline,
+.cue-mystery-card,
+.cue-mystery-sparkles,
+.cue-office-card { opacity: 0; }
+
+.cue-fan-left, .cue-fan-right, .cue-mystery-box, .cue-picked-sparkle {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .coding-cue-scene * {
+    animation-duration: 6.2s;
+    animation-delay: var(--cue-delay);
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-play-state: paused;
+  }
+  .coding-cue-scene[data-playing] * { animation-play-state: running; }
+  .coding-cue-sprite { animation-timing-function: steps(1, end); }
+  [data-mode="recommended"] .coding-cue-sprite { animation-name: cue-nod; }
+  [data-mode="custom"] .coding-cue-sprite { animation-name: cue-point; }
+  [data-mode="surprise_me"] .coding-cue-sprite { animation-name: cue-jump-pose; }
+  [data-mode="company"] .coding-cue-sprite { animation-name: cue-wave; }
+  [data-mode="surprise_me"] .coding-cue-character { animation-name: cue-small-hop; }
+  .cue-picked-card { animation-name: cue-card-lift; }
+  .cue-picked-sparkle { animation-name: cue-star; }
+  .cue-fan-left { --fan-x: -15px; --fan-angle: -17deg; animation-name: cue-fan; }
+  .cue-fan-right { --fan-x: 15px; --fan-angle: 17deg; animation-name: cue-fan; }
+  .cue-fan-choice { animation-name: cue-choice-lift; }
+  .cue-choice-outline { animation-name: cue-choice-outline; }
+  .cue-mystery-box { animation-name: cue-wiggle; }
+  .cue-mystery-lid { animation-name: cue-lid; }
+  .cue-mystery-card { animation-name: cue-reveal; }
+  .cue-mystery-sparkles { animation-name: cue-reveal-sparkles; }
+  .cue-office-window { animation-name: cue-window-light; }
+  .cue-office-card { animation-name: cue-office-slide; }
+}
+
+/* The thinking and celebration rows include different planted and airborne poses. */
+@keyframes cue-nod {
+  0%, 23%, 49%, 100% { background-position-x: 57.142857%; }
+  31%, 41% { background-position-x: 42.857143%; }
+}
+@keyframes cue-point {
+  0%, 12%, 67%, 100% { background-position-x: 71.428571%; }
+  21%, 39% { background-position-x: 57.142857%; }
+  48% { background-position-x: 42.857143%; }
+}
+@keyframes cue-wave {
+  0%, 9%, 34%, 100% { background-position: 42.857143% 66.666667%; }
+  12%, 22% { background-position: 100% 66.666667%; }
+  17%, 28% { background-position: 100% 100%; }
+}
+@keyframes cue-jump-pose {
+  0%, 53%, 85%, 100% { background-position: 0% 66.666667%; }
+  58% { background-position: 57.142857% 100%; }
+  65% { background-position: 28.571429% 100%; }
+  75% { background-position: 57.142857% 100%; }
+}
+@keyframes cue-small-hop {
+  0%, 53%, 84%, 88%, 100% { transform: none; }
+  58%, 76% { transform: translateY(2px); }
+  67% { transform: translateY(-7px); }
+}
+@keyframes cue-card-lift {
+  0%, 12%, 88%, 100% { transform: none; }
+  35%, 73% { transform: translateY(-10px) rotate(-4deg); }
+}
+@keyframes cue-star {
+  0%, 31%, 88%, 100% { opacity: 0; transform: scale(.75); }
+  46%, 73% { opacity: 1; transform: scale(1); }
+}
+@keyframes cue-fan {
+  0%, 10%, 88%, 100% { transform: none; }
+  38%, 74% { transform: translateX(var(--fan-x)) rotate(var(--fan-angle)); }
+}
+@keyframes cue-choice-lift {
+  0%, 36%, 88%, 100% { transform: none; }
+  51%, 74% { transform: translateY(-9px); }
+}
+@keyframes cue-choice-outline {
+  0%, 37%, 88%, 100% { opacity: 0; }
+  53%, 74% { opacity: 1; }
+}
+@keyframes cue-wiggle {
+  0%, 39%, 88%, 100% { transform: none; }
+  9%, 25% { transform: rotate(-6deg); }
+  17%, 32% { transform: rotate(6deg); }
+}
+@keyframes cue-lid {
+  0%, 34%, 88%, 100% { transform: none; }
+  54%, 77% { transform: translate(6px, -31px) rotate(-9deg); }
+}
+@keyframes cue-reveal {
+  0%, 45%, 88%, 100% { opacity: 0; transform: translateY(14px); }
+  61%, 77% { opacity: 1; transform: translateY(-14px); }
+}
+@keyframes cue-reveal-sparkles {
+  0%, 52%, 88%, 100% { opacity: 0; }
+  64%, 74% { opacity: 1; }
+}
+@keyframes cue-window-light {
+  0%, 30%, 88%, 100% { fill: #4566ed; }
+  41%, 73% { fill: #ffdf4f; }
+}
+@keyframes cue-office-slide {
+  0%, 44%, 88%, 100% { opacity: 0; transform: translateX(9px); }
+  64%, 80% { opacity: 1; transform: none; }
+}

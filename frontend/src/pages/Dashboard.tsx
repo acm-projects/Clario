@@ -175,8 +175,8 @@ function DuckyMessage({ message }: { message: string }) {
       <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 text-xs text-[#9b7920]/65">✦</span>
       <img src={import.meta.env.BASE_URL + "duckhead.png"} alt="" width={80} height={80} className="aspect-square w-full object-contain" />
     </div>
-    <div className="relative min-w-0 rounded-2xl bg-[#fff7df] px-3.5 py-3 before:absolute before:top-1/2 before:-left-1.5 before:size-3 before:-translate-y-1/2 before:rotate-45 before:bg-inherit before:content-['']">
-      <h2 id="ducky-message-heading" className="text-[15px] font-bold">Ducky says…</h2>
+    <div className="relative min-w-0 rounded-2xl bg-[#ffdf4f] px-3.5 py-3 before:absolute before:top-1/2 before:-left-1.5 before:size-3 before:-translate-y-1/2 before:rotate-45 before:bg-inherit before:content-['']">
+      <h2 id="ducky-message-heading" className="text-[15px] font-bold">Cue says…</h2>
       <p className="mt-1 text-sm leading-relaxed">
         {parts.map((part, index) => index % 2 === 0 ? part :
           <mark key={index} className="rounded-sm bg-[#ffdf4f]/65 px-0.5 font-semibold text-inherit">{part}</mark>,

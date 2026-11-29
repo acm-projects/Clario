@@ -1,0 +1,147 @@
+.interview-scene-props {
+  position: absolute;
+  top: 0.875rem;
+  right: 0;
+  width: min(47%, 7.75rem);
+  height: auto;
+}
+
+.repo-scene-lens { transform: translate(40px, 47px); }
+.repo-scene-bug, .system-scene-dot { opacity: 0; }
+
+/* The third sprite row has thinking poses with both feet planted. */
+.repo-scene-cue { background-position: 0% 66.666667%; }
+.system-scene-cue { background-position: 0% 66.666667%; }
+
+.system-scene-diagram { width: min(38%, 7.75rem); }
+
+.system-scene-bulb {
+  position: absolute;
+  top: 0;
+  left: 56%;
+  z-index: 20;
+  width: 2.625rem;
+  height: auto;
+  translate: -50% 0;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 0 5px #fff4af);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .repo-scene-cue { animation: repo-cue-think 5.6s steps(1, end) infinite; }
+  .repo-scene-lens { animation: interview-scan 5.6s ease-in-out infinite; }
+  .repo-scene-code-line { animation: interview-code-highlight 5.6s ease-in-out infinite; }
+  .repo-scene-bug { animation: interview-bug-found 5.6s ease-in-out infinite; }
+  .repo-scene-check { animation: interview-bug-fixed 5.6s ease-in-out infinite; }
+  .system-scene-cue {
+    animation: system-cue-poses 7.2s steps(1, end) infinite,
+      system-cue-hops 7.2s ease-in-out infinite;
+  }
+  .system-scene-bulb { animation: system-idea 7.2s ease-in-out infinite; }
+  .system-scene-rays { animation: system-idea-rays 7.2s ease-in-out infinite; }
+  .system-scene-node { animation: system-node-light 7.2s ease-in-out infinite; }
+  .system-scene-node-app { --node-color: #fffdf8; --node-highlight: #ffef9a; }
+  .system-scene-node-server { --node-color: #4566ed; --node-highlight: #294dd2; animation-delay: .35s; }
+  .system-scene-node-data { --node-color: #b8f0de; --node-highlight: #2cbe94; animation-delay: .7s; }
+  .system-scene-link {
+    stroke-dasharray: 1;
+    animation-duration: 7.2s;
+    animation-iteration-count: infinite;
+  }
+  .system-scene-link-app { animation-name: interview-app-link; }
+  .system-scene-link-data { animation-name: interview-data-link; }
+  .system-scene-dot-app { animation: interview-app-flow 7.2s linear infinite; }
+  .system-scene-dot-data { animation: interview-data-flow 7.2s linear infinite; }
+}
+
+@keyframes repo-cue-think {
+  0%, 100% { background-position-x: 71.428571%; }
+  16% { background-position-x: 0%; }
+  52% { background-position-x: 42.857143%; }
+  68% { background-position-x: 57.142857%; }
+  78% { background-position-x: 71.428571%; }
+}
+
+@keyframes interview-scan {
+  0%, 100% { transform: translate(35px, 45px); }
+  21% { transform: translate(57px, 46px); }
+  37%, 50% { transform: translate(76px, 57px); }
+  64%, 83% { transform: translate(61px, 70px); }
+}
+
+@keyframes interview-code-highlight {
+  0%, 27%, 58%, 100% { stroke: #182137; }
+  36%, 49% { stroke: #bc4150; }
+}
+
+@keyframes interview-bug-found {
+  0%, 27%, 58%, 100% { opacity: 0; }
+  36%, 50% { opacity: 1; }
+}
+
+@keyframes interview-bug-fixed {
+  0%, 52%, 100% { opacity: 0; }
+  62%, 89% { opacity: 1; }
+}
+
+@keyframes system-idea {
+  0%, 38%, 100% { opacity: 0; scale: .8; }
+  46%, 73% { opacity: 1; scale: 1; }
+  84% { opacity: 0; scale: .96; }
+}
+
+@keyframes system-idea-rays {
+  0%, 42%, 59%, 100% { opacity: 0; }
+  47%, 53% { opacity: 1; }
+}
+
+/* Rows three and four supply the planted poses and airborne frames. */
+@keyframes system-cue-poses {
+  0%, 16%, 33%, 97%, 100% { background-position: 0% 66.666667%; }
+  10%, 27% { background-position: 14.285714% 100%; }
+  38%, 78% { background-position: 42.857143% 66.666667%; }
+  83%, 94% { background-position: 57.142857% 100%; }
+  87% { background-position: 28.571429% 100%; }
+}
+
+@keyframes system-cue-hops {
+  0%, 5%, 38%, 78%, 97%, 100% { transform: translate(0, 0); }
+  8% { transform: translate(0, 3px); }
+  12% { transform: translate(-5px, -5px); }
+  17% { transform: translate(-10px, 2px); }
+  20%, 23% { transform: translate(-10px, 0); }
+  25% { transform: translate(-10px, 3px); }
+  29% { transform: translate(-4px, -5px); }
+  34%, 94% { transform: translate(0, 2px); }
+  82% { transform: translate(0, 4px); }
+  88% { transform: translate(0, -9px); }
+}
+
+@keyframes system-node-light {
+  0%, 42%, 90%, 100% { fill: var(--node-color); }
+  49%, 77% { fill: var(--node-highlight); }
+}
+
+@keyframes interview-app-link {
+  0%, 46% { stroke-dashoffset: 1; opacity: 0; }
+  56%, 85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes interview-data-link {
+  0%, 53% { stroke-dashoffset: 1; opacity: 0; }
+  63%, 85% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes interview-app-flow {
+  0%, 62% { transform: translate(40px, 31px); opacity: 0; }
+  65%, 72% { opacity: 1; }
+  75%, 100% { transform: translate(62px, 46px); opacity: 0; }
+}
+
+@keyframes interview-data-flow {
+  0%, 75% { transform: translate(79px, 59px); opacity: 0; }
+  78%, 85% { opacity: 1; }
+  88%, 100% { transform: translate(64px, 76px); opacity: 0; }
+}

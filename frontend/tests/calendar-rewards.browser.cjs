@@ -55,14 +55,14 @@ function feedback(row,available){return {session:row,problem:{title:row.problem_
    await details(page).getByRole('link',{name:'View feedback for Practice Today 0',exact:true}).click();await page.waitForURL(base+'/report/today-0');await page.getByText('Saved calendar feedback.',{exact:true}).waitFor();
   });
   await scenario('empty activity has honest encouragement and no invented milestone',{rows:[]},async(page,state)=>{
-   await open(page);await page.getByRole('region',{name:'Ducky says…'}).getByText(/Your first completed interview starts your streak/).waitFor();assert.equal(await calendar(page).getByRole('progressbar').getAttribute('aria-valuenow'),'0');
+   await open(page);await page.getByRole('region',{name:'Cue says…'}).getByText(/Your first completed interview starts your streak/).waitFor();assert.equal(await calendar(page).getByRole('progressbar').getAttribute('aria-valuenow'),'0');
    await calendar(page).getByRole('button',{name:'Today',exact:true}).click();await details(page).getByText('No completed interviews on this day.',{exact:true}).waitFor();assert.equal(state.feedbackCalls,0);
   });
   await scenario('yesterday remains alive with an explicit continue-today label',{rows:['2026-10-31','2026-11-01','2026-11-02'].map((date,i)=>session(`y-${i}`,date))},async page=>{
-   await open(page);await page.getByRole('region',{name:'Interview streak'}).getByText('Continue today',{exact:true}).waitFor();await page.getByRole('region',{name:'Ducky says…'}).getByText(/Your 3-day streak is still going/).waitFor();assert.equal(await calendar(page).getByRole('progressbar').getAttribute('aria-valuenow'),'3');
+   await open(page);await page.getByRole('region',{name:'Interview streak'}).getByText('Continue today',{exact:true}).waitFor();await page.getByRole('region',{name:'Cue says…'}).getByText(/Your 3-day streak is still going/).waitFor();assert.equal(await calendar(page).getByRole('progressbar').getAttribute('aria-valuenow'),'3');
   });
   await scenario('a gap resets the current streak but preserves the longest record',{rows:['2026-10-29','2026-10-30','2026-10-31'].map((date,i)=>session(`old-${i}`,date))},async page=>{
-   await open(page);await page.getByRole('region',{name:'Interview streak'}).getByText('Start a fresh streak',{exact:true}).waitFor();assert.equal(await calendar(page).getByRole('progressbar').getAttribute('aria-valuenow'),'0');await page.getByRole('region',{name:'Ducky says…'}).getByText(/practiced on 3 different days/).waitFor();
+   await open(page);await page.getByRole('region',{name:'Interview streak'}).getByText('Start a fresh streak',{exact:true}).waitFor();assert.equal(await calendar(page).getByRole('progressbar').getAttribute('aria-valuenow'),'0');await page.getByRole('region',{name:'Cue says…'}).getByText(/practiced on 3 different days/).waitFor();
   });
   await scenario('new 3/7-day milestones celebrate once and survive same-data refresh',{rows:[session('nov1','2026-11-01'),session('nov2','2026-11-02')]},async(page,state)=>{
    await open(page);assert.equal(await calendar(page).locator('[data-streak-milestone]').count(),0);
