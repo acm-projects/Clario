@@ -62,9 +62,9 @@
 }
 .brand-ui[data-appearance="dark"] .app-sidebar-layout :is([class~="text-[#182137]"], [class~="text-[#12354c]"]) { color: var(--text); }
 .brand-ui[data-appearance="dark"] .app-sidebar-layout :is([class~="text-[#687087]"], [class~="text-[#58627b]"], .dashboard-section-heading > span, .library-result-count) { color: var(--text-muted); }
-.brand-ui[data-appearance="dark"] .app-sidebar-layout :is(.skill-meter-value, .dashboard-streak-card, .dashboard-calendar .dashboard-card) { color: var(--text); }
+.brand-ui[data-appearance="dark"] .app-sidebar-layout :is(.skill-meter-value, .dashboard-calendar .dashboard-card) { color: var(--text); }
 .brand-ui[data-appearance="dark"] .dashboard-skills .skill-meter-block { background-color: var(--border); }
-.brand-ui[data-appearance="dark"] .app-sidebar-layout .dashboard-streak-card .dashboard-streak-tiles > div { background: #24324b; border-color: var(--border); }
+.brand-ui[data-appearance="dark"] .app-sidebar-layout .calendar-streak-summary { background: var(--surface-inset); }
 .brand-ui[data-appearance="dark"] .app-sidebar-layout :is(input, select):not([type="radio"]):not([type="checkbox"]) { background-color: var(--surface); color: var(--text); border-color: var(--border); }
 /* Accent cards and their calls to action retain their designed contrast. */
 .brand-ui[data-appearance="dark"] .app-sidebar-layout :is(.dashboard-recommendation, .library-start-button, .dashboard-start, [class~="bg-[#ffdf4f]"]) { color: #182137; }
@@ -79,7 +79,7 @@
 .brand-ui[data-appearance="dark"] .app-sidebar-layout .mode-surprise-preview { background: #ffdf4f; color: #182137; }
 .brand-ui[data-appearance="dark"] .dashboard-calendar .dashboard-card > p { color: var(--text-muted); }
 .brand-ui[data-appearance="dark"] .app-sidebar-layout :is([class~="text-[#55595c]"], [class~="text-[#777a7c]"], [class~="text-[#626b80]"]) { color: var(--text-muted); }
-.brand-ui[data-appearance="dark"] :is(.dashboard-calendar, .dashboard-streak-card) :is(p, button)[class~="text-[#2378db]"] { color: #91b8ff; }
+.brand-ui[data-appearance="dark"] .dashboard-calendar :is(p, button)[class~="text-[#2378db]"] { color: #91b8ff; }
 .brand-ui[data-appearance="dark"] .dashboard-calendar button:hover:not([class~="text-white"]) { background: var(--surface-blue); }
 
 /* Library controls share the same dark surfaces as the result cards. */
