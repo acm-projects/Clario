@@ -51,21 +51,13 @@ async def singleflight(key: str, generate: Callable[[], Awaitable[dict]]) -> dic
                 done.exception()
         task.add_done_callback(finished)
     return await asyncio.shield(task)
-DEMO_GEMINI_TIMEOUT_SECONDS = 45
-
-
 async def demo_review(evidence: dict, slug: str = DEMO_PROBLEM_SLUG) -> dict:
-    """Demoed problems: Gemini first, then a hardcoded report (demo_fallbacks.py).
+    """Demoed problems skip Gemini and return their hardcoded report (demo_fallbacks.py)
+    instantly, so a live demo reaches the report page in about a second.
 
-    Unlike the generic fallback, the hardcoded report is complete and is saved, so the
-    demo never shows a "pending" review or waits out Gemini's full two-minute budget.
+    The hardcoded report is complete and is saved like a normal report.
     """
-    try:
-        return await asyncio.wait_for(generate_feedback(evidence), timeout=DEMO_GEMINI_TIMEOUT_SECONDS)
-    except Exception as error:
-        logger.warning("Gemini unavailable for %s demo report (%s); using hardcoded report",
-                       slug, getattr(error, "detail", None) or type(error).__name__)
-        return DEMO_FALLBACKS[slug](evidence)
+    return DEMO_FALLBACKS[slug](evidence)
 
 
 REPORT_COLUMNS ="id, session_id, technical_score, reasoning_score, communication_score, overall_score, strengths, weaknesses, recommendations, report, created_at"
@@ -191,6 +183,9 @@ async def create_feedback(session_id: UUID, background_tasks: BackgroundTasks, r
     session = get_owned_session(session_id, user["sub"])
     if session["status"] != "completed" or not session.get("ended_at"):
         raise HTTPException(status_code=409, detail="Finish your interview before generating feedback.")
+    if session.get("problem_slug") in DEMO_FALLBACKS:
+        # Demo problems use a hardcoded report: never wait for the post-call webhook.
+        return await generate_feedback_for_session({**session, "id": session_id}, refresh=refresh_details)
     if session.get("conversation_id"):
         status = get_processing_status(session)["status"]
         saved = get_saved_report(session_id)

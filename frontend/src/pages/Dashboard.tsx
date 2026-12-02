@@ -7,10 +7,12 @@ import DashboardStreakStrip from "../components/dashboard/DashboardStreakStrip";
 import InterviewCalendar from "../components/dashboard/InterviewCalendar";
 import NavbarDashboard from "../components/layout/NavbarDashboard";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useOutletContext } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { Pie, PieChart, Sector, type PieSectorShapeProps } from "recharts";
 import { calendarRewards } from "../lib/calendarRewards";
 import { chicagoDate } from "../lib/interviewCalendar";
+import { createModeSession } from "../lib/api";
+import { interviewRoomUrl } from "../lib/interviewModes";
 import type { ProfileContext } from "../lib/profile";
 import { loadRecommendedProblem, type DashboardProblem } from "../lib/dashboard";
 
@@ -74,12 +76,27 @@ export default function Dashboard() {
 
   const [problem, setProblem] = useState<LoadState<DashboardProblem>>(initialLoad);
   const [problemRetry, setProblemRetry] = useState(0);
+  const navigate = useNavigate();
+  const [startingProblem, setStartingProblem] = useState(false);
+  const [startProblemError, setStartProblemError] = useState<string | null>(null);
+  // Skip the selection page: create the session and open the sandbox directly.
+  async function practiceRecommended(slug: string) {
+    if (startingProblem) return;
+    setStartingProblem(true); setStartProblemError(null);
+    try {
+      const session = await createModeSession({ mode: "recommended", problemSlug: slug, language: "python3" });
+      navigate(interviewRoomUrl(slug, session.id, "recommended"));
+    } catch (error) {
+      setStartProblemError(error instanceof Error ? error.message : "Could not start your interview. Please try again.");
+      setStartingProblem(false);
+    }
+  }
   useEffect(() => {
     let active = true;
     async function load() {
       setProblem(initialLoad);
       try {
-        const data = await loadRecommendedProblem(profile.starting_difficulty);
+        const data = await loadRecommendedProblem();
         if (active) setProblem({ loading: false, data, error: null });
       } catch (err) {
         if (import.meta.env.DEV) console.error("Recommended problem loading failed", err);
@@ -107,14 +124,14 @@ export default function Dashboard() {
       </header>
       <section aria-label="Your practice dashboard" className="grid gap-5 lg:gap-6">
         <div className="grid items-stretch gap-5 md:min-h-[25rem] md:grid-cols-[minmax(0,0.65fr)_minmax(0,0.35fr)] lg:gap-6">
-          <section id="dashboard-launch" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "launch"} className={`${dashboardStyles["dashboard-glass"]} dashboard-launch blue-clouds isolate grid items-center gap-3 overflow-hidden border-transparent! bg-[#4566ed]! text-white min-[460px]:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]`}>
+          <section id="dashboard-launch" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "launch"} className={`${dashboardStyles["dashboard-glass"]} dashboard-launch blue-clouds isolate grid items-center gap-3 overflow-hidden border-transparent! bg-[#4566ed]! text-white min-[460px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]`}>
             <div className="dashboard-launch-copy relative z-10 min-w-0 md:flex md:flex-col md:items-start md:self-stretch">
               <span className="inline-flex items-center gap-2 rounded-full bg-[#e9edff]/90 px-2.5 py-1.5 font-mono text-xs text-[#3054ed]"><span className="size-2 rounded-full bg-[#2cbe94]" aria-hidden="true" />AI interviewer online</span>
               <h2 className="mt-4 text-[clamp(27px,3.4vw,46px)] font-semibold leading-[1.05] tracking-[-.05em] text-white md:mt-8">Ready to think<br />out loud?</h2>
               <p className="mt-3 text-sm leading-relaxed text-[#e8edff] md:mb-6">Practice your approach, explain your reasoning, and build interview confidence.</p>
               <Link to="/interview" className={dashboardStyles["dashboard-start"]}><svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>Start an interview</Link>
             </div>
-            <button ref={duckRef} type="button" onClick={event => openTour(event.currentTarget)} aria-label="Take a dashboard tour with your typing duck coach" aria-haspopup="dialog" aria-expanded={tourActive} aria-controls="dashboard-tour" className="relative z-0 mx-auto mt-1 aspect-[5/6] w-full max-w-28 justify-self-center border-0 bg-transparent p-0 shadow-none min-[460px]:mt-0 min-[460px]:max-w-44 focus-visible:outline-white!"><TypingDuck /></button>
+            <button ref={duckRef} type="button" onClick={event => openTour(event.currentTarget)} aria-label="Take a dashboard tour with your typing duck coach" aria-haspopup="dialog" aria-expanded={tourActive} aria-controls="dashboard-tour" className="relative z-0 mx-auto mt-1 aspect-[5/6] w-full max-w-40 justify-self-center border-0 bg-transparent p-0 shadow-none min-[460px]:mt-0 min-[460px]:max-w-60 md:max-w-72 lg:max-w-80 focus-visible:outline-white!"><TypingDuck /></button>
           </section>
           <section id="dashboard-recommendation" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "recommendation"} aria-labelledby="recommendation-heading" className={`${dashboardStyles["dashboard-glass"]} dashboard-recommendation flex flex-col border-transparent! bg-[#ffdf4f]!`}>
             <div className="flex items-center justify-between gap-3"><h2 id="recommendation-heading" className="font-mono text-xs font-medium tracking-[.14em]">NEXT UP FOR YOU</h2><svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m14 3 1.5 4.5L20 9l-4.5 1.5L14 15l-1.5-4.5L8 9l4.5-1.5ZM5 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg></div>
@@ -122,7 +139,8 @@ export default function Dashboard() {
               <h3 className="mt-4 break-words text-[clamp(25px,2.5vw,36px)] font-semibold leading-tight tracking-[-.04em] md:mt-8">{problem.data.title}</h3>
               <p className="mt-2 text-xs font-medium leading-relaxed">{problem.data.difficulty}{problem.data.topic && <> <span aria-hidden="true">·</span> {problem.data.topic}</>}</p>
               <p className="mt-2 mb-4 text-sm leading-relaxed">A {problem.data.difficulty.toLowerCase()} challenge matched to your practice level.</p>
-              <Link to="/interview?mode=recommended" state={{ selectedProblem: { slug: problem.data.slug, title: problem.data.title, difficulty: problem.data.difficulty } }} className={dashboardStyles["dashboard-recommendation-action"]}>Practice this problem <span aria-hidden="true">→</span></Link>
+              {startProblemError && <p role="alert" className="mb-3 text-sm text-[#a3261c]">{startProblemError}</p>}
+              <button type="button" onClick={() => { if (problem.data) void practiceRecommended(problem.data.slug); }} disabled={startingProblem} className={`${dashboardStyles["dashboard-recommendation-action"]} w-full disabled:cursor-wait disabled:opacity-70`}>{startingProblem ? "Starting..." : <>Practice this problem <span aria-hidden="true">→</span></>}</button>
             </> : <>
               <h3 className="mt-4 text-2xl font-semibold leading-tight tracking-tight">Your next challenge starts here.</h3>
               <p className="mt-2 mb-4 text-sm leading-relaxed">Choose a problem from the library to start practicing.</p>

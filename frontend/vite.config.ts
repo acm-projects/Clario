@@ -98,6 +98,13 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
+    // Pre-bundle Recharts and its CommonJS decimal.js-light dependency at startup.
+    // When Vite discovered them mid-session (e.g. first visit to Progress after an
+    // interview), the re-optimized bundle broke the default import:
+    // "import_decimal.default is not a constructor".
+    optimizeDeps: {
+      include: ["recharts", "decimal.js-light"],
+    },
     define: {
       "import.meta.env.VITE_DEV_BYPASS_AUTH": JSON.stringify(String(bypass)),
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabaseUrl || ""),

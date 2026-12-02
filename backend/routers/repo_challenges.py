@@ -22,7 +22,10 @@ class RepositoryInput(InterviewEvidence):
 
 @router.get("")
 def list_challenges():
-    return [service.metadata(manifest) for _, manifest in service.catalog().values()]
+    from repo_demo import DEMO_CHALLENGE_ID
+    challenges = [service.metadata(manifest) for _, manifest in service.catalog().values()]
+    # Demo: the login authentication challenge is always the first card in the library.
+    return sorted(challenges, key=lambda item: item["id"] != DEMO_CHALLENGE_ID)
 
 
 @router.get("/{challenge_id}")

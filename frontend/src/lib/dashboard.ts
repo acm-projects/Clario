@@ -42,7 +42,15 @@ export function getGreetingCopy(profile: UserProfile) {
   return "Let's keep sharpening your interview patterns.";
 }
 
-export async function loadRecommendedProblem(difficulty: string | null): Promise<DashboardProblem | null> {
+/** Demo: the dashboard's "Next up for you" card always recommends this problem. */
+export const PINNED_RECOMMENDATION: DashboardProblem = { slug: "contains-duplicate", title: "Contains Duplicate", difficulty: "Easy", topic: "Array / Hash Table" };
+
+export async function loadRecommendedProblem(): Promise<DashboardProblem | null> {
+  return PINNED_RECOMMENDATION;
+}
+
+// Personalized recommendation, unused while the demo pins PINNED_RECOMMENDATION.
+export async function loadPersonalizedProblem(difficulty: string | null): Promise<DashboardProblem | null> {
   const fallback = { slug: "two-sum", title: "Two Sum", difficulty: "Easy", topic: "Array / Hash Table" };
   if (!difficulty || !["easy", "medium", "hard"].includes(difficulty.toLowerCase())) return fallback;
   try {

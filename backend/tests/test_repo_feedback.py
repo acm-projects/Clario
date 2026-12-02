@@ -111,18 +111,17 @@ def test_login_debug_curated_report_always_reads_as_unfinished(fixed):
                 "Require both an active account and a matching password", "Reject invalid input types safely"} <= set(report["weaknesses"])
 
 
-def test_login_demo_uses_curated_report_when_gemini_fails(monkeypatch):
+def test_login_demo_returns_curated_report_without_calling_gemini(monkeypatch):
     import asyncio
-    from fastapi import HTTPException
     from routers import feedback
-    monkeypatch.setattr(feedback, "generate_feedback", AsyncMock(side_effect=HTTPException(503, "busy")))
+    gemini = AsyncMock(return_value={"provider": "gemini"})
+    monkeypatch.setattr(feedback, "generate_feedback", gemini)
     report = asyncio.run(feedback.demo_review(_login_evidence(LOGIN_FIXED, 8, "I changed the return to require both.")))
-    assert report["provider"] == "clario-curated"
-    monkeypatch.setattr(feedback, "generate_feedback", AsyncMock(return_value={"provider": "gemini"}))
-    assert asyncio.run(feedback.demo_review({}))["provider"] == "gemini"
+    assert report["provider"] == "clario-curated" and report["overall_score"] < 40
+    gemini.assert_not_called()
 
 
-def test_contains_duplicate_fallback_is_a_complete_good_report(monkeypatch):
+def test_contains_duplicate_demo_is_a_complete_slightly_above_average_report(monkeypatch):
     import asyncio
     from fastapi import HTTPException
     from gemini_feedback import FeedbackContent
@@ -132,5 +131,5 @@ def test_contains_duplicate_fallback_is_a_complete_good_report(monkeypatch):
     report = asyncio.run(feedback.demo_review(evidence, "contains-duplicate"))
     FeedbackContent.model_validate({key: value for key, value in report.items() if key in FeedbackContent.model_fields})
     assert report["provider"] == "clario-curated" and not report.get("is_fallback")
-    assert 80 <= report["overall_score"] < 95 and len(report["actions"]["fix_details"]) == 5
+    assert all(70 <= report[k] < 80 for k in ("technical_score", "reasoning_score", "communication_score", "overall_score")) and len(report["actions"]["fix_details"]) == 5
     assert report["submitted_code"] == evidence["code"]

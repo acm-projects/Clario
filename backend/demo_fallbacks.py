@@ -29,8 +29,8 @@ def _step(step: str, status: str, summary: str, did_well: str, improve: str) -> 
 
 
 def contains_duplicate_report(evidence: dict) -> dict:
-    """A good, above-average Contains Duplicate run: correct one-pass set solution,
-    clear explanation, complexity stated, a couple of small things to polish."""
+    """A solid, slightly above-average Contains Duplicate run: correct one-pass set
+    solution, but thin explanation and process gaps keep it out of the top tier."""
     fixes = [
         ("Clarify constraints before coding",
          "You moved into the hash set idea quickly. Asking one or two clarifying questions first, such as how large the input can be or whether it can be empty, shows the interviewer you are scoping the problem before solving it.",
@@ -55,8 +55,8 @@ def contains_duplicate_report(evidence: dict) -> dict:
     ]
     speech = evidence.get("candidate_transcript") or ""
     code = evidence.get("code") or ""
-    summary = ("Strong, efficient solution. You picked a hash set, explained the one-pass idea clearly, and stated O(n) time "
-               "and O(n) space correctly. Next time, clarify constraints first and compare the set with sorting before you code.")
+    summary = ("Solid, working solution. You picked a hash set and stated O(n) time and O(n) space, but your explanation was brief "
+               "and you skipped clarifying the problem and comparing alternatives. Those process gaps kept this from a stronger score.")
     return {
         "provider": "clario-curated", "model": "contains-duplicate-reviewer", "version": 2,
         "summary": summary,
@@ -66,10 +66,10 @@ def contains_duplicate_report(evidence: dict) -> dict:
             "That is the optimal time complexity for this problem, and the early return means inputs with an early duplicate finish quickly.",
             "The main room to grow is in how you open and close. You went straight to the set without restating the problem or asking about "
             "constraints, and you did not compare it with sorting, which trades time for lower memory. Adding those two habits would turn a "
-            "correct answer into a clearly senior-level explanation.",
+            "correct answer into a clearly strong interview.",
         ]),
         "corrected_solution": CONTAINS_DUPLICATE_SOLUTION,
-        "technical_score": 90, "reasoning_score": 84, "communication_score": 82, "overall_score": 85,
+        "technical_score": 79, "reasoning_score": 74, "communication_score": 72, "overall_score": 75,
         "strengths": [
             "Chose a hash set for constant-time lookups instead of a nested loop.",
             "Returned early on the first duplicate, avoiding unnecessary work.",
@@ -81,34 +81,34 @@ def contains_duplicate_report(evidence: dict) -> dict:
         ],
         "recommendations": [title for title, *_ in fixes],
         "coach_quote": "You already have the right answer; now make the interviewer see how you got there.",
-        "coach_note": "Open with one clarifying question and close by naming one alternative and its trade-off. Those two habits lift a correct solution into a standout one.",
+        "coach_note": "Your code was right, but the interviewer saw little of your reasoning. Open with a clarifying question, explain your plan out loud, and close by naming one alternative and its trade-off.",
         "evidence_limitations": ["Code was reviewed without execution; correctness is an estimate, not a test verdict."],
         "technique_gaps": [{"technique": "Comparing alternative approaches",
                             "evidence": "The set approach was chosen without discussing sorting or brute force.",
                             "practice": "For your next three problems, name one alternative and its time and space cost before coding."}],
         "umpire": {
             "understand": _rating(3, "You understood the goal but did not restate it or ask about constraints.", "You identified that the task is to detect any repeated value. Restating the input and output and asking about input size or empty arrays would make this stage stronger."),
-            "match": _rating(5, "You recognized this as a hash set membership problem immediately.", "You connected the need to remember previously seen values to a set with constant-time lookups, which is the ideal pattern for this problem."),
-            "plan": _rating(4, "You described the one-pass check-then-add plan before coding.", "Your plan was clear: walk the array, check the set, add the number if new. Naming the early return in your plan would make it complete."),
+            "match": _rating(4, "You recognized this as a hash set membership problem immediately.", "You connected the need to remember previously seen values to a set with constant-time lookups, which is the ideal pattern for this problem."),
+            "plan": _rating(3, "You sketched the one-pass check-then-add plan briefly before coding.", "Your plan was mostly clear: walk the array, check the set, add the number if new. Naming the early return in your plan would make it complete."),
             "implement": _rating(5, "Clean, correct implementation that matches your plan.", "The loop, membership check, early return, and final false are all correct, with clear variable names and no unnecessary work."),
-            "review": _rating(4, "You verified with the tests and confirmed they all passed.", "Running the tests confirmed correctness. Tracing one small example out loud before running would show your reasoning more directly."),
-            "evaluate": _rating(4, "You stated O(n) time and O(n) space correctly.", "Your complexity analysis was correct. Mentioning sorting as a lower-memory alternative would round out the trade-off discussion."),
+            "review": _rating(3, "You verified with the tests and confirmed they all passed.", "Running the tests confirmed correctness. Tracing one small example out loud before running would show your reasoning more directly."),
+            "evaluate": _rating(3, "You stated O(n) time and O(n) space correctly.", "Your complexity analysis was correct. Mentioning sorting as a lower-memory alternative would round out the trade-off discussion."),
         },
         "details": {
-            "verdict": "Correct, optimal solution explained clearly; polish how you open and close the interview.",
+            "verdict": "Correct solution, but a thin explanation and skipped steps held the interview back.",
             "sectors": {
                 "coding": {"summary": "Optimal one-pass hash set solution with an early return.", "evidence": []},
-                "reasoning": {"summary": "Clear explanation of the approach and correct complexity analysis.", "evidence": []},
-                "communication": {"summary": "Concise and easy to follow; add a clarifying question at the start.", "evidence": []},
-                "overall": {"summary": "An above-average interview with a strong technical core.", "evidence": []},
+                "reasoning": {"summary": "Correct complexity analysis, but little justification for the chosen approach.", "evidence": []},
+                "communication": {"summary": "Brief and sometimes hard to follow; narrate more of your thinking.", "evidence": []},
+                "overall": {"summary": "A slightly above-average interview: good code, average process.", "evidence": []},
             },
             "umpire": [
                 _step("Understand", "okay", "Understood the goal; skipped clarifying questions.", "Identified the task quickly.", "Restate the problem and ask about constraints."),
                 _step("Match", "strong", "Matched the problem to a hash set right away.", "Picked the ideal pattern.", "Briefly justify why a set fits better than a list."),
-                _step("Plan", "strong", "Explained a one-pass check-then-add plan.", "Plan was clear and ordered.", "Mention the early return in your plan."),
+                _step("Plan", "okay", "Briefly explained a one-pass check-then-add plan.", "Plan was clear and ordered.", "Mention the early return in your plan."),
                 _step("Implement", "strong", "Clean, correct code that matched the plan.", "Correct logic with clear names.", "Keep this standard."),
-                _step("Review", "strong", "Ran the tests and confirmed they passed.", "Verified correctness.", "Trace one small example out loud before running."),
-                _step("Evaluate", "strong", "Stated O(n) time and O(n) space.", "Correct complexity.", "Compare with sorting as an alternative."),
+                _step("Review", "okay", "Ran the tests and confirmed they passed.", "Verified correctness.", "Trace one small example out loud before running."),
+                _step("Evaluate", "okay", "Stated O(n) time and O(n) space.", "Correct complexity.", "Compare with sorting as an alternative."),
             ],
             "moments": [],
             "fix_first": [

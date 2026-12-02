@@ -3,10 +3,10 @@ import { useAppearance } from "./lib/appearance";
 import { brandTheme } from "./lib/theme";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Landing from "./pages/Landing";
-import InterviewEntry from "./components/interview/InterviewEntry";
 import ProfileGate from "./components/auth/ProfileGate";
 import Recommended from "./pages/Recommended";
 import AssessmentGate from "./components/auth/AssessmentGate";
+import RouteErrorBoundary from "./components/ui/RouteErrorBoundary";
 
 const RepoDebugging = lazy(() => import("./pages/RepoDebugging"));
 const Progress = lazy(() => import("./pages/Progress"));
@@ -43,20 +43,20 @@ function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/interview" element={<InterviewSelection />} />
         </Route>
-        <Route path="/interview/:problemId" element={<InterviewEntry key={pathname}><InterviewRoom /></InterviewEntry>} />
+        <Route path="/interview/:problemId" element={<InterviewRoom key={pathname} />} />
         <Route path="/repo-debugging" element={<RepoDebugging />} />
         <Route path="/interview/repo" element={<RepoDebugging />} />
-        <Route path="/interview/repo/:slug" element={<InterviewEntry key={pathname}><RepoDebugging /></InterviewEntry>} />
-        <Route path="/interview/system-design/:slug" element={<InterviewEntry key={pathname}><SystemDesign /></InterviewEntry>} />
+        <Route path="/interview/repo/:slug" element={<RepoDebugging key={pathname} />} />
+        <Route path="/interview/system-design/:slug" element={<SystemDesign key={pathname} />} />
         <Route path="/system-design" element={<SystemDesign />} />
-        <Route path="/repo-debugging/:challengeId" element={<InterviewEntry key={pathname}><RepoDebugging /></InterviewEntry>} />
+        <Route path="/repo-debugging/:challengeId" element={<RepoDebugging key={pathname} />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<Settings />} />
         <Route path="/system-design/:slug" element={<SystemDesignRoom />} />
       </Route>
     </Routes>
   );
-  const content = <Suspense fallback={<main role="status" className="flex min-h-svh items-center justify-center bg-cream-gradient text-sm text-[#687087]">Loading...</main>}>{routes}</Suspense>;
+  const content = <RouteErrorBoundary resetKey={pathname}><Suspense fallback={<main role="status" className="flex min-h-svh items-center justify-center bg-cream-gradient text-sm text-[#687087]">Loading...</main>}>{routes}</Suspense></RouteErrorBoundary>;
   return sandbox ? content : <div data-appearance={appearance} className={brandTheme}>{content}</div>;
 }
 
