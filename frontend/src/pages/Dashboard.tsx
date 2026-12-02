@@ -8,7 +8,6 @@ import InterviewCalendar from "../components/dashboard/InterviewCalendar";
 import NavbarDashboard from "../components/layout/NavbarDashboard";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
-import { Pie, PieChart, Sector, type PieSectorShapeProps } from "recharts";
 import { calendarRewards } from "../lib/calendarRewards";
 import { chicagoDate } from "../lib/interviewCalendar";
 import { createModeSession } from "../lib/api";
@@ -123,7 +122,7 @@ export default function Dashboard() {
         </time>
       </header>
       <section aria-label="Your practice dashboard" className="grid gap-5 lg:gap-6">
-        <div className="grid items-stretch gap-5 md:min-h-[25rem] md:grid-cols-[minmax(0,0.65fr)_minmax(0,0.35fr)] lg:gap-6">
+        <div className="grid items-stretch gap-5 md:grid-cols-[minmax(0,0.65fr)_minmax(0,0.35fr)] lg:gap-6">
           <section id="dashboard-launch" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "launch"} className={`${dashboardStyles["dashboard-glass"]} dashboard-launch blue-clouds isolate grid items-center gap-3 overflow-hidden border-transparent! bg-[#4566ed]! text-white min-[460px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]`}>
             <div className="dashboard-launch-copy relative z-10 min-w-0 md:flex md:flex-col md:items-start md:self-stretch">
               <span className="inline-flex items-center gap-2 rounded-full bg-[#e9edff]/90 px-2.5 py-1.5 font-mono text-xs text-[#3054ed]"><span className="size-2 rounded-full bg-[#2cbe94]" aria-hidden="true" />AI interviewer online</span>
@@ -131,7 +130,7 @@ export default function Dashboard() {
               <p className="mt-3 text-sm leading-relaxed text-[#e8edff] md:mb-6">Practice your approach, explain your reasoning, and build interview confidence.</p>
               <Link to="/interview" className={dashboardStyles["dashboard-start"]}><svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>Start an interview</Link>
             </div>
-            <button ref={duckRef} type="button" onClick={event => openTour(event.currentTarget)} aria-label="Take a dashboard tour with your typing duck coach" aria-haspopup="dialog" aria-expanded={tourActive} aria-controls="dashboard-tour" className="relative z-0 mx-auto mt-1 aspect-[5/6] w-full max-w-40 justify-self-center border-0 bg-transparent p-0 shadow-none min-[460px]:mt-0 min-[460px]:max-w-60 md:max-w-72 lg:max-w-80 focus-visible:outline-white!"><TypingDuck /></button>
+            <button ref={duckRef} type="button" onClick={event => openTour(event.currentTarget)} aria-label="Take a dashboard tour with your typing duck coach" aria-haspopup="dialog" aria-expanded={tourActive} aria-controls="dashboard-tour" className="relative z-0 mx-auto mt-1 aspect-[5/6] w-full max-w-40 justify-self-center border-0 bg-transparent p-0 shadow-none min-[460px]:mt-0 min-[460px]:max-w-60 md:-my-12 md:max-w-72 lg:max-w-80 focus-visible:outline-white!"><TypingDuck /></button>
           </section>
           <section id="dashboard-recommendation" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "recommendation"} aria-labelledby="recommendation-heading" className={`${dashboardStyles["dashboard-glass"]} dashboard-recommendation flex flex-col border-transparent! bg-[#ffdf4f]!`}>
             <div className="flex items-center justify-between gap-3"><h2 id="recommendation-heading" className="font-mono text-xs font-medium tracking-[.14em]">NEXT UP FOR YOU</h2><svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m14 3 1.5 4.5L20 9l-4.5 1.5L14 15l-1.5-4.5L8 9l4.5-1.5ZM5 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg></div>
@@ -150,17 +149,12 @@ export default function Dashboard() {
         </div>
         <DashboardStreakStrip streak={demoStreak} userId={calendarUser} />
         <div className="grid items-start gap-5 md:grid-cols-[minmax(0,0.48fr)_minmax(0,0.52fr)] md:items-stretch lg:gap-6">
-          <section id="dashboard-skills" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "skills"} className={`${dashboardStyles["dashboard-glass"]} dashboard-skills md:grid md:grid-rows-[calc(50%+1px)_minmax(0,1fr)] md:p-0! md:[contain:size]`}>
-            <div className="md:px-5 md:pt-5 lg:px-6 lg:pt-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 className="text-lg font-semibold tracking-tight">Your skill signal</h2>
-                <Link to="/progress" className="text-xs font-semibold text-[var(--primary)] hover:underline">View progress <span aria-hidden="true">→</span></Link>
-              </div>
-              <SkillBalanceChart />
+          <section id="dashboard-skills" data-tour-highlight={tourStep !== null && tourSteps[tourStep].target === "skills"} className={`${dashboardStyles["dashboard-glass"]} dashboard-skills flex flex-col md:[contain:size]`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 className="text-lg font-semibold tracking-tight">Your skill signal</h2>
+              <Link to="/progress" className="text-xs font-semibold text-[var(--primary)] hover:underline">View progress <span aria-hidden="true">→</span></Link>
             </div>
-            <div className="@container mt-4 md:mt-0 md:grid md:content-center md:px-5 lg:px-6">
-              <SkillMeters />
-            </div>
+            <SkillSignal />
           </section>
           <div className="flex min-w-0 flex-col gap-5 lg:gap-6">
             <CueMessageCard message={demoCalendar.duckyMessage} />
@@ -186,79 +180,40 @@ function CueMessageCard({ message }: { message: string }) {
 }
 
 const skillSignal = {
-  Technical: { score: 47, fill: "#4566ed", icon: "m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" },
-  Communication: { score: 49.6, fill: "#ffdf4f", icon: "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 5h10M7 12h7" },
-  Reasoning: { score: 45.8, fill: "#ff9a25", icon: "M9 18h6m-5 4h4m-5-7c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7" },
+  Technical: { score: 65, fill: "#4566ed", icon: "m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" },
+  Communication: { score: 58, fill: "#ffdf4f", icon: "M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 5h10M7 12h7" },
+  Reasoning: { score: 41, fill: "#ff9a25", icon: "M9 18h6m-5 4h4m-5-7c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7" },
 };
 
-const skillBalance = Object.entries(skillSignal).map(([label, { score, fill }]) => ({ label, score, fill }));
-
-function SkillBalanceChart() {
-  const [hovered, setHovered] = useState<number | null>(null);
-  const [focused, setFocused] = useState<number | null>(null);
-  const activeIndex = hovered ?? focused;
-  const active = activeIndex === null ? null : skillBalance[activeIndex];
-
-  function renderSlice({ index, cx, cy, innerRadius, outerRadius, startAngle, endAngle }: PieSectorShapeProps) {
-    const { label, score, fill } = skillBalance[index];
-    const selected = activeIndex === index;
-    return <g
-      role="img"
-      aria-label={`${label}: ${score}%`}
-      tabIndex={0}
-      className="focus:outline-none"
-      onMouseEnter={() => setHovered(index)}
-      onMouseLeave={() => setHovered(null)}
-      onFocus={() => setFocused(index)}
-      onBlur={() => setFocused(null)}
-    >
-      <Sector cx={cx} cy={cy} innerRadius={innerRadius} outerRadius={outerRadius} startAngle={startAngle} endAngle={endAngle}
-        fill={fill} stroke={selected ? "#182137" : "var(--surface-raised)"} strokeWidth={selected ? 2.5 : 1.5} />
-    </g>;
-  }
-
-  return <figure aria-label="Relative skill balance" className="mt-6 grid justify-items-center md:mt-7">
-    <figcaption className="text-xs font-medium text-[var(--text-muted)]">Relative skill balance</figcaption>
-    <PieChart width={176} height={176} accessibilityLayer={false}>
-      <Pie data={skillBalance} dataKey="score" nameKey="label" outerRadius={82} isAnimationActive={false} shape={renderSlice} />
-    </PieChart>
-    <p className="min-h-4 text-center text-xs font-semibold text-[var(--text)]">
-      {active && `${active.label}: ${active.score}%`}
-    </p>
-  </figure>;
-}
-
-function SkillMeters() {
-  return <ul className="grid gap-5">
-    {Object.entries(skillSignal).map(([label, skill]) => {
-      const score = Math.min(100, Math.max(0, skill.score));
-      return <li key={label} className="grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-2 @min-[360px]:grid-cols-[9rem_minmax(0,1fr)_3rem] @min-[360px]:gap-x-3">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-[#58627b] @min-[360px]:text-sm">
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <path d={skill.icon} />
-          </svg>
-          {label}
-        </span>
-        <span aria-hidden="true" className="skill-meter-value col-start-3 row-start-1 text-right text-xs font-semibold text-[#182137] tabular-nums @min-[360px]:text-sm">{score}%</span>
-        <div
-          role="meter"
-          aria-label={label}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={score}
-          aria-valuetext={`${score}%`}
-          className="col-start-2 row-start-1 grid min-w-0 grid-cols-10 gap-1 @min-[360px]:gap-1.5"
-        >
-          {Array.from({ length: 10 }, (_, index) => {
-            const fillPercent = Math.min(100, Math.max(0, score * 10 - index * 100));
-            return <span aria-hidden="true" key={index} className="skill-meter-block h-2.5 overflow-hidden rounded-sm bg-[#eae5da] @min-[360px]:h-3">
-              <span className="block h-full" style={{ width: `${fillPercent}%`, backgroundColor: skill.fill }} />
-            </span>;
-          })}
-        </div>
-      </li>;
-    })}
-  </ul>;
+function SkillSignal() {
+  const skills = Object.entries(skillSignal).map(([label, skill]) => ({ label, ...skill, score: Math.min(100, Math.max(0, skill.score)) }));
+  const focus = skills.reduce((lowest, skill) => skill.score < lowest.score ? skill : lowest);
+  return <>
+    <div className="mt-4 flex items-center gap-3">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#4566ed] text-white"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.8" fill="currentColor" /></svg></span>
+      <p className="text-sm leading-snug text-[#182137]">
+        <span className="block text-xs font-semibold text-[#3054ed]">Focus next</span>
+        <span className="font-semibold">{focus.label}</span> is your lowest skill at {focus.score}%.
+      </p>
+    </div>
+    <div className="mt-4 grid h-48 grid-cols-3 gap-3 md:h-auto md:min-h-40 md:flex-1">
+      {skills.map(skill => <div
+        key={skill.label}
+        role="meter"
+        aria-label={skill.label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={skill.score}
+        aria-valuetext={`${skill.score}%`}
+        className="relative isolate flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl bg-[#f3efe4] p-3 sm:p-4"
+      >
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 -z-10 rounded-t-lg" style={{ height: `${skill.score}%`, backgroundColor: skill.fill }} />
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 text-[#58627b]" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={skill.icon} /></svg>
+        <span className="break-words text-xs font-medium text-[#58627b] sm:text-sm">{skill.label}</span>
+        <span aria-hidden="true" className="mt-1 text-[clamp(22px,2.2vw,32px)] font-semibold leading-none tracking-[-.04em] text-[#182137] tabular-nums">{skill.score}%</span>
+      </div>)}
+    </div>
+  </>;
 }
 
 function InlineError({ message, onRetry }: { message: string; onRetry: () => void }) {

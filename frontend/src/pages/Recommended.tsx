@@ -66,7 +66,7 @@ export default function Recommended() {
           {startError && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-red-700">{startError}</p>}
           <ul className="grid list-none gap-4 p-0">{data.problems.map(problem => <li key={problem.slug} className="rounded-2xl border border-[#e7e5e0] bg-[#fffdf8] p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-medium"><button className="text-left hover:text-[#3054ed] disabled:opacity-60" disabled={starting !== null} onClick={() => void start(problem.slug)}>{problem.title}</button></h2><span className={`library-difficulty-${problem.difficulty.toLowerCase()} rounded-full px-3 py-1.5 text-[14px] ${difficultyColors[problem.difficulty]}`}>{problem.difficulty}</span></div>
-            <div className="mt-4 flex flex-wrap gap-2">{problem.topics.map(topic => <span key={topic} className="library-topic-tag rounded-md bg-[#ffdf4f] px-2 py-1 text-[14px] text-[#182137]">{topic}</span>)}</div>
+            <div className="mt-4 flex flex-wrap gap-2">{problem.topics.map(topic => <span key={topic} className="library-topic-tag whitespace-nowrap rounded-full bg-[#fff2b8] px-2.5 py-1.5 text-[13px]! leading-none! font-medium! text-[#182137]">{topic}</span>)}</div>
             <p className="mt-4 text-sm leading-6 text-[#687087]">{problem.reason}</p>
             <button className="mt-5 min-h-10 rounded-lg bg-[#3054ed] px-5 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={starting !== null} onClick={() => void start(problem.slug)}>{starting === problem.slug ? "Starting..." : "Start interview"}</button>
           </li>)}</ul>

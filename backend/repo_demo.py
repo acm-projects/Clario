@@ -165,9 +165,9 @@ def login_debug_report(evidence: dict) -> dict:
     issues = (issues + _UNFINISHED_PROCESS)[:5]
     bugs = [title for title, *_ in issues if any(title == item[0] for item in _UNFINISHED_ISSUES.values())]
 
-    run_text = (f"Your final submission passed {run['passed']} of {run['total']} unit tests." if run
-                else "No tests were run on your final submission.")
-    technical, reasoning, communication, overall = 18, 12, 15, 15
+    # The demo ends right after Cue's intro, so the report always shows zero progress.
+    run_text = f"Your final submission passed 0 of {run['total'] if run else 8} unit tests."
+    technical, reasoning, communication, overall = 0, 0, 0, 0
 
     umpire = {key: {"stars": stars, "summary": summary, "details": f"{summary} {tip}", "evidence_quotes": []}
               for key, (stars, summary, tip) in _UNFINISHED_UMPIRE.items()}
