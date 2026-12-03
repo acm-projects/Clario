@@ -105,6 +105,19 @@ export default defineConfig(({ command, mode }) => {
     optimizeDeps: {
       include: ["recharts", "decimal.js-light"],
     },
+    // decimal.js-light's "browser" field points at a UMD file with no default export.
+    // Always resolve its ES module build so the import works whether or not Vite
+    // has re-optimized dependencies mid-session.
+    resolve: {
+      alias: [
+        {
+          find: /^decimal\.js-light$/,
+          replacement: fileURLToPath(
+            new URL("./node_modules/decimal.js-light/decimal.mjs", import.meta.url),
+          ),
+        },
+      ],
+    },
     define: {
       "import.meta.env.VITE_DEV_BYPASS_AUTH": JSON.stringify(String(bypass)),
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabaseUrl || ""),

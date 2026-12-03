@@ -63,3 +63,44 @@
 @media(max-width:1100px){.report-umpire-compact{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:540px){.report-umpire-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.report-step,.report-step-open{transition:none}.report-step:hover{transform:none}}
+
+/* UMPIRE cards and step dialog, styled to match the dashboard palette. */
+.report-umpire-compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.report-step{gap:12px;padding:18px;border-radius:20px}
+.report-step:hover{border-color:color-mix(in srgb,var(--landing-blue,#3054ed) 35%,var(--border,#e4e2db))}
+.report-step-head{gap:10px}
+.report-letter-strong,.report-letter-developing,.report-letter-focus,.report-letter-unassessed{width:40px!important;height:40px!important;border-radius:12px!important;font-size:17px!important;font-weight:700}
+.report-letter-strong{background:#4566ed!important;color:#fff!important}
+.report-letter-developing{background:#ffdf4f!important;color:#182137!important}
+.report-letter-focus{background:#ff9a25!important;color:#182137!important}
+.report-letter-unassessed{background:#eeece5!important;color:#687087!important}
+.report-step-name{font-size:15px}
+.report-step-head .report-step-status{margin-left:auto;flex-shrink:0}
+.report-step-pips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%}
+.report-step-pips span{height:6px;border-radius:99px;background:#ece8dd}
+.report-pips-strong .filled{background:#4566ed}
+.report-pips-developing .filled{background:#f2c230}
+.report-pips-focus .filled{background:#ff9a25}
+.report-step-takeaway{font-size:13px;line-height:1.6;-webkit-line-clamp:3}
+.report-step .report-step-open{margin:auto 0 0;font-size:12px;font-weight:650;opacity:1;color:var(--landing-blue,#3054ed)}
+.report-step .report-step-open span{display:inline-block;transition:transform .15s}
+.report-step:hover .report-step-open span{transform:translateX(3px)}
+@media(max-width:900px){.report-umpire-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.report-umpire-compact{grid-template-columns:minmax(0,1fr)}}
+.report-stage-dialog-head{display:flex;align-items:center;gap:14px}
+.report-stage-dialog-head .report-letter{width:48px!important;height:48px!important;font-size:20px!important;border-radius:14px!important}
+.report-stage-dialog-title{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.report-stage-dialog-title h2{font-size:1.35rem;font-weight:650;line-height:1.1}
+.report-dialog-close{margin-left:auto;align-self:flex-start;display:grid;place-items:center;width:36px;height:36px;border-radius:99px;border:1px solid var(--border,#e4e2db);color:var(--text-muted,#687087);background:transparent;flex-shrink:0}
+.report-dialog-close:hover{background:var(--surface-blue,#e9edff);color:var(--text,#182137)}
+.report-stage-dialog-rating{display:flex;align-items:center;gap:12px;margin-top:18px}
+.report-stage-dialog-rating .report-step-pips{max-width:200px}
+.report-stage-dialog-rating>span:last-child{font-size:12px;font-weight:650;color:var(--text-muted,#687087);white-space:nowrap}
+.report-dialog .report-stage-dialog-rating+h3{margin-top:22px}
+.report-dialog h3{color:var(--text-muted,#687087);font-weight:650}
+.report-dialog h3+p{margin-top:6px}
+.report-stage-tip{margin-top:20px;padding:16px 18px;border-radius:16px;background:#fff4c7}
+.report-stage-tip h3{margin-top:0!important;color:#71510a!important}
+.report-stage-tip p{line-height:1.7}
+.report-stage-tip strong{display:block;margin-bottom:4px}
+.report-step .report-step-status,.report-stage-dialog-title .report-step-status{font-size:11px;padding:3px 9px}

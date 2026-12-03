@@ -43,12 +43,12 @@ const pathOptions: InterviewPath[] = ["coding", "repo_debugging", "system_design
 const actionStyle = "mt-auto flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-3 text-left text-[13px] font-semibold transition-colors after:absolute after:inset-0 after:rounded-[30px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none xl:text-sm";
 
 export default function InterviewModeGrid({ descriptions, onChoose, disabled, coding = false }: { descriptions: Record<InterviewMode, string>; onChoose: (mode: InterviewMode | InterviewPath) => void; disabled: boolean; coding?: boolean }) {
-  if (!coding) return <section aria-label="Interview mode selector" className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-3">
+  if (!coding) return <section aria-label="Interview mode selector" className="grid grid-cols-1 items-stretch gap-6 md:min-h-[max(480px,calc(100svh-240px))] md:grid-cols-3 2xl:gap-8">
     {pathOptions.map(mode => {
       const card = practiceCards[mode];
       const assetUrl = import.meta.env.BASE_URL + card.animation;
       return <article key={mode} className={`relative flex min-w-0 flex-col rounded-[30px] border p-5 shadow-[0_12px_32px_-24px_#18213730] hover:shadow-[0_16px_36px_-20px_#18213745] motion-safe:transition-[translate,box-shadow] motion-safe:hover:-translate-y-1 md:py-8 xl:px-6 xl:py-9 ${card.card}`}>
-        <div aria-hidden="true" className={`pointer-events-none relative mb-3 h-44 shrink-0 overflow-hidden md:mb-11 ${mode === "coding" ? "" : "mx-auto w-full max-w-[264px]"}`}>
+        <div className="mb-3 flex shrink-0 items-center justify-center md:mb-8 md:min-h-48 md:flex-1"><div aria-hidden="true" className={`pointer-events-none relative h-44 w-full shrink-0 overflow-hidden lg:scale-110 xl:scale-125 2xl:scale-150 ${mode === "coding" ? "" : "mx-auto max-w-[264px]"}`}>
           {mode === "repo_debugging"
             ? <div className="repo-scene-cue absolute top-[54%] left-[28%] aspect-[1/2] w-[min(112px,53%)] -translate-x-1/2 -translate-y-1/2 bg-no-repeat [background-size:800%_400%]" style={{ backgroundImage: `url(${assetUrl})` }} />
             : mode === "system_design"
@@ -60,10 +60,10 @@ export default function InterviewModeGrid({ descriptions, onChoose, disabled, co
               : <img alt="" draggable={false} src={assetUrl} width={1920} height={1080} className={`absolute h-auto max-w-none -translate-x-1/2 -translate-y-1/2 select-none ${card.illustration}`} />}
           {mode === "repo_debugging" && <RepoSceneProps />}
           {mode === "system_design" && <SystemSceneProps />}
-        </div>
-        <h2 className="mb-2 text-[clamp(23px,2.3vw,34px)] font-bold leading-tight tracking-[-.04em] md:max-xl:min-h-[2.5em]">{card.title}</h2>
-        <p className="mb-6 text-sm leading-relaxed md:mb-13 xl:mb-20">{card.description}</p>
-        <button type="button" disabled={disabled} onClick={() => onChoose(mode)} className={`${actionStyle} ${card.button}`}>
+        </div></div>
+        <h2 className="mb-2 text-[clamp(23px,2.3vw,44px)] font-bold leading-tight tracking-[-.04em] md:max-xl:min-h-[2.5em] xl:mb-3">{card.title}</h2>
+        <p className="mb-6 text-sm leading-relaxed md:mb-10 xl:text-base 2xl:text-lg">{card.description}</p>
+        <button type="button" disabled={disabled} onClick={() => onChoose(mode)} className={`${actionStyle} ${card.button} xl:min-h-14 xl:px-5 xl:text-base`}>
           {card.action}<span aria-hidden="true">&#8594;</span>
         </button>
       </article>;

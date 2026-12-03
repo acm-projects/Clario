@@ -33,6 +33,9 @@ const stageGuidance: Record<string, string> = {
 };
 
 type Tone = "strong" | "developing" | "focus" | "unassessed";
+function StagePips({ stars, tone }: { stars: number | null; tone: Tone }) {
+  return <span className={`report-step-pips report-pips-${tone}`} aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <span className={stars !== null && i < stars ? "filled" : ""} key={i} />)}</span>;
+}
 const toneLabel: Record<Tone, string> = { strong: "Strength", developing: "Building", focus: "Focus area", unassessed: "Pending" };
 
 export default function InterviewReport({ preview = false }: { preview?: boolean }) {
@@ -131,9 +134,10 @@ export default function InterviewReport({ preview = false }: { preview?: boolean
         <section className="report-umpire-section" aria-labelledby="umpire-heading">
           <div className="report-section-title"><div><h2 id="umpire-heading"><span className="report-umpire-icon" aria-hidden="true">&#10023;</span> Your UMPIRE breakdown</h2>{umpireHeadline && <p className="report-umpire-headline">{umpireHeadline}</p>}</div>{!report.detailed && !preview && <button type="button" disabled={upgrading} onClick={() => void upgrade()}>{upgrading ? "Preparing breakdown..." : "Generate detailed breakdown"}</button>}</div>{upgradeError && <p role="alert">{upgradeError}</p>}
           <div className="report-umpire-compact">{stageRatings.map(({ key, letter, label, rating, tone }) => <button type="button" className={`report-step report-stage-${tone}`} key={key} onClick={() => setSelectedStage(key)} aria-label={`${label}: ${rating.stars === null ? "not assessed" : `${rating.stars} out of 5 stars`}, ${toneLabel[tone]}. View details`}>
-            <span className="report-step-head"><span className="report-letter" aria-hidden="true">{letter}</span><span className="report-step-name">{label}</span><span className="report-step-open" aria-hidden="true">&#8599;</span></span>
-            <span className="report-step-rating" aria-hidden="true"><span className="report-step-stars">{Array.from({length:5}, (_, i) => <span className={rating.stars !== null && i < rating.stars ? "filled" : ""} key={i}>&#9733;</span>)}</span><span className={`report-step-status report-stage-status-${tone}`}>{toneLabel[tone]}</span></span>
+            <span className="report-step-head" aria-hidden="true"><span className={`report-letter report-letter-${tone}`}>{letter}</span><span className="report-step-name">{label}</span><span className={`report-step-status report-stage-status-${tone}`}>{toneLabel[tone]}</span></span>
+            <StagePips stars={rating.stars} tone={tone} />
             <span className="report-step-takeaway">{rating.summary}</span>
+            <span className="report-step-open" aria-hidden="true">View details <span>&rarr;</span></span>
           </button>)}</div>
         </section>
 
@@ -142,7 +146,7 @@ export default function InterviewReport({ preview = false }: { preview?: boolean
         {richReport && <ReportDetails report={richReport} />}
         <ReportSolution report={report} />
         <dialog ref={dialog} className="report-dialog" aria-labelledby="stage-dialog-title" onClose={() => setSelectedStage(null)} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
-          {selectedStage && selectedStage !== "summary" && <><div className="report-section-title"><h2 id="stage-dialog-title">{stages.find(([key]) => key === selectedStage)?.[2]}</h2><button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Close details">&#10005;</button></div><p>{report.umpire[selectedStage].details}</p><h3>Try this next time</h3><p><strong>{practiceCues[selectedStage]}</strong> {stageGuidance[selectedStage]}</p>{report.umpire[selectedStage].evidence_quotes.length > 0 && <><h3>From your interview</h3>{report.umpire[selectedStage].evidence_quotes.map((quote, index) => <blockquote key={index}>{quote}</blockquote>)}</>}</>}
+          {selectedStage && selectedStage !== "summary" && (() => { const stage = stageRatings.find(item => item.key === selectedStage); return stage && <><div className="report-stage-dialog-head"><span className={`report-letter report-letter-${stage.tone}`} aria-hidden="true">{stage.letter}</span><div className="report-stage-dialog-title"><h2 id="stage-dialog-title">{stage.label}</h2><span className={`report-step-status report-stage-status-${stage.tone}`}>{toneLabel[stage.tone]}</span></div><button type="button" className="report-dialog-close" autoFocus onClick={() => dialog.current?.close()} aria-label="Close details">&#10005;</button></div><div className="report-stage-dialog-rating"><StagePips stars={stage.rating.stars} tone={stage.tone} /><span>{stage.rating.stars === null ? "Not assessed" : `${stage.rating.stars} of 5`}</span></div><h3>What we saw</h3><p>{stage.rating.details}</p><div className="report-stage-tip"><h3>Try this next time</h3><p><strong>{practiceCues[selectedStage]}</strong>{stageGuidance[selectedStage]}</p></div>{stage.rating.evidence_quotes.length > 0 && <><h3>From your interview</h3>{stage.rating.evidence_quotes.map((quote, index) => <blockquote key={index}>{quote}</blockquote>)}</>}</>; })()}
           {selectedStage === "summary" && <><div className="report-section-title"><h2 id="stage-dialog-title">AI Summary</h2><button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label="Close summary">&#10005;</button></div><p>{report.fullSummary ?? report.summary ?? "No summary was saved."}</p>{!report.fullSummary && <>{[{ title: "What you did well", items: report.strengths }, { title: "Where to improve", items: report.weaknesses }, { title: "Next steps", items: report.recommendations }].map(group => <section key={group.title}><h3>{group.title}</h3>{group.items.map((item, i) => <p key={i}>{item}</p>)}</section>)}{report.coachNote && <p>{report.coachNote}</p>}</>}</>}
         </dialog>
         {sample && <details className={surface}><summary className="cursor-pointer font-semibold">View sample evidence</summary><pre className="mt-4 overflow-x-auto whitespace-pre-wrap rounded-xl bg-cream-gradient p-4 text-sm">{sample.evidence.code}</pre><p className="mt-4 text-xs text-[#687087]">Model: {sample.report.model}</p></details>}
